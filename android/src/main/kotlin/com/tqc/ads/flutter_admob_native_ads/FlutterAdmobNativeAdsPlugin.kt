@@ -340,7 +340,8 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
         @Suppress("UNCHECKED_CAST")
         val testDeviceIds = call.argument<List<String>>("testDeviceIds")
 
-        // Create and store the loader
+        // Retire any previous request before replacing this controller's loader.
+        getAdLoader(controllerId)?.destroy()
         val loader = NativeAdLoader(
             context = context,
             adUnitId = adUnitId,

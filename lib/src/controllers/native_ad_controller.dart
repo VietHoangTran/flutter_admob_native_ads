@@ -155,6 +155,46 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   @override
   Type get controllerType => NativeAdController;
 
+  @override
+  NativeAdState get errorState => NativeAdState.error;
+
+  // A hidden view does not cancel the SDK request that already owns this slot.
+  bool _requestPending = false;
+
+  @override
+  Future<void> performLoad() async {
+    if (isDisposed || _requestPending) return;
+    _requestPending = true;
+    await super.performLoad();
+    if (hasError) _requestPending = false;
+  }
+
+  @override
+  Future<void> performReload() async {
+    if (isDisposed || _requestPending) return;
+    _requestPending = true;
+    await super.performReload();
+    if (hasError) _requestPending = false;
+  }
+
+  @override
+  Future<dynamic> handleMethodCall(MethodCall call) async {
+    final target = call.arguments?['controllerId'] as String?;
+    if (isDisposed || (target != null && target != id)) return;
+    if (call.method == 'onAdLoaded' || call.method == 'onAdFailedToLoad') {
+      _requestPending = false;
+    }
+    if (call.method == 'onAdExpired') {
+      isPreloaded = false;
+      state = NativeAdState.error;
+      errorMessage = 'Native ad expired';
+      errorCode = -1;
+      stateController.add(state);
+      return;
+    }
+    return super.handleMethodCall(call);
+  }
+
   // AdControllerMixin implementation
 
   @override
