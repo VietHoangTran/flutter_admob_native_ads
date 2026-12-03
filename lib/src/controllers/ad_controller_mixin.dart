@@ -135,6 +135,9 @@ mixin AdControllerMixin<TState> {
   /// Returns null if the state enum doesn't have a reloading state.
   int? get reloadingStateIndex => null;
 
+  /// Concrete controllers supply their error state without enum-index coupling.
+  TState get errorState => stateFromIndex(3);
+
   /// Sets up the method channel for receiving callbacks.
   void setupChannel() {
     channel.setMethodCallHandler(handleMethodCall);
@@ -268,7 +271,8 @@ mixin AdControllerMixin<TState> {
   }
 
   void _handleReloadFailed(String error, int code) {
-    state = stateFromIndex(3); // error
+    if (isDisposed) return;
+    state = errorState;
     errorMessage = error;
     errorCode = code;
     stateController.add(state);
@@ -345,7 +349,8 @@ mixin AdControllerMixin<TState> {
 
   /// Handles ad load failure.
   void _handleAdFailed(String error, int code) {
-    state = stateFromIndex(3); // error
+    if (isDisposed) return;
+    state = errorState;
     errorMessage = error;
     errorCode = code;
     stateController.add(state);

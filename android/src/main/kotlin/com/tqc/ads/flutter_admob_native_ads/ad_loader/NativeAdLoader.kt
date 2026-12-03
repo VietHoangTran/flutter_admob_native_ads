@@ -82,6 +82,8 @@ class NativeAdLoader(
     }
 
     private var adLoader: AdLoader? = null
+    private var destroyed = false
+    private var requestGeneration = 0
     private var loadedAd: LoadedAd? = null
     private var onAdLoadedCallback: ((NativeAd) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -99,13 +101,20 @@ class NativeAdLoader(
      * Loads a native ad.
      */
     fun loadAd() {
+        if (destroyed) return
+        val generation = ++requestGeneration
         val adLoaderBuilder = AdLoader.Builder(context, adUnitId)
             .forNativeAd { ad ->
+                if (destroyed || generation != requestGeneration) {
+                    ad.destroy()
+                    return@forNativeAd
+                }
                 // Destroy old ad if exists
                 loadedAd?.ad?.destroy()
                 log("Native ad loaded from SDK for adUnitId=$adUnitId")
 
                 ad.setOnPaidEventListener(OnPaidEventListener { adValue ->
+                    if (destroyed || generation != requestGeneration) return@OnPaidEventListener
                     val valueInCurrency = adValue.valueMicros / 1_000_000.0
                     log(
                         "onAdPaid from SDK: valueMicros=${adValue.valueMicros} " +
@@ -129,6 +138,7 @@ class NativeAdLoader(
             }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    if (destroyed || generation != requestGeneration) return
                     log("Ad failed to load: ${error.message} (code: ${error.code})")
                     sendEvent("onAdFailedToLoad", mapOf(
                         "controllerId" to controllerId,
@@ -138,19 +148,23 @@ class NativeAdLoader(
                 }
 
                 override fun onAdClicked() {
+                    if (destroyed || generation != requestGeneration) return
                     sendEvent("onAdClicked", mapOf("controllerId" to controllerId))
                 }
 
                 override fun onAdImpression() {
+                    if (destroyed || generation != requestGeneration) return
                     log("onAdImpression from SDK")
                     sendEvent("onAdImpression", mapOf("controllerId" to controllerId))
                 }
 
                 override fun onAdOpened() {
+                    if (destroyed || generation != requestGeneration) return
                     sendEvent("onAdOpened", mapOf("controllerId" to controllerId))
                 }
 
                 override fun onAdClosed() {
+                    if (destroyed || generation != requestGeneration) return
                     sendEvent("onAdClosed", mapOf("controllerId" to controllerId))
                 }
             })
@@ -190,7 +204,9 @@ class NativeAdLoader(
         // Check if ad has expired
         if (cached.isExpired) {
             log("Ad expired (age: ${cached.ageMinutes}min)")
+            cached.ad.destroy()
             loadedAd = null
+            sendEvent("onAdExpired", mapOf("controllerId" to controllerId))
             return null
         }
 
@@ -224,6 +240,8 @@ class NativeAdLoader(
      * Destroys the loader and releases resources.
      */
     fun destroy() {
+        destroyed = true
+        requestGeneration++
         loadedAd?.ad?.destroy()
         loadedAd = null
         adLoader = null
@@ -234,8 +252,9 @@ class NativeAdLoader(
      * Sends an event to Flutter via method channel.
      */
     private fun sendEvent(method: String, arguments: Map<String, Any?>) {
+        val generation = requestGeneration
         val emit = {
-            try {
+            if (!destroyed && generation == requestGeneration) try {
                 channel.invokeMethod(method, arguments)
             } catch (e: Exception) {
                 log("Error sending event $method: ${e.message}")
