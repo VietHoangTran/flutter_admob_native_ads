@@ -2,7 +2,7 @@ PODS:
   - connectivity_plus (0.0.1):
     - Flutter
   - Flutter (1.0.0)
-  - flutter_admob_native_ads (1.0.0):
+  - flutter_admob_native_ads (1.1.0):
     - Flutter
     - Google-Mobile-Ads-SDK (~> 13.4.0)
   - Google-Mobile-Ads-SDK (13.4.0):
@@ -36,12 +36,12 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   connectivity_plus: cb623214f4e1f6ef8fe7403d580fdad517d2f7dd
-  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
-  flutter_admob_native_ads: 55d371324dc280662dfb3fd775103efca90fc5bd
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  flutter_admob_native_ads: 566a44820a7d4eb1f9c4e065437381deebdde3a0
   Google-Mobile-Ads-SDK: 5aa7af5189af2c75d1c32868062cf3692f1376f9
   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
   integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e
 
-PODFILE CHECKSUM: 54103f349a186c10a5150daffd6a53006c98c34f
+PODFILE CHECKSUM: af2f395843faf7eddf1dcaf1e8235027cd4b12ec
 
 COCOAPODS: 1.16.2
