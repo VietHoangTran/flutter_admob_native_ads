@@ -15,13 +15,12 @@ preloading, and 12 customizable native layouts.
 
 ```yaml
 dependencies:
-  flutter_admob_native_ads: ^1.1.6
+  flutter_admob_native_ads: ^1.2.0
 ```
 
-Requires Flutter 3.44+ and Dart 3.12+. Version 1.1.6 uses the standalone
-`material_ui` package. Add `material_ui: ^1.0.0` to your app dependencies and
-replace `package:flutter/material.dart` imports with
-`package:material_ui/material_ui.dart` so ad widgets inherit your app's theme.
+Requires Flutter 3.44+ and Dart 3.12+. Keep using
+`package:flutter/material.dart`; ad widgets inherit your app’s Material theme
+without an additional dependency.
 
 Run `flutter pub get`, then configure your AdMob **App ID** on both platforms.
 App IDs contain `~`; the ad unit IDs used in widgets contain `/`.
@@ -69,6 +68,22 @@ NativeAdWidget(
 
 Omit `style` to follow the Flutter light/dark theme, or provide a
 `NativeAdStyle` for custom colors and spacing.
+
+### Set a default native ad style
+
+Wrap your app in `NativeAdTheme` to keep native ads dark or light independently
+of the app or system theme:
+
+```dart
+NativeAdTheme(
+  style: NativeAdStyle.dark(), // Use NativeAdStyle.light() for always light.
+  child: MaterialApp(home: const HomePage()),
+)
+```
+
+You can also wrap just one screen. An explicit `NativeAdOptions.style` wins;
+otherwise the nearest `NativeAdTheme` applies. Without either, native ads
+follow the app's Material brightness. This does not affect banner ads.
 
 ## Banner Ads with Auto Reload
 
@@ -134,6 +149,49 @@ This reference is separate from the 12 supported forms.
 - [Custom styling](doc/USAGE.md#custom-styling) · [Callbacks and API](doc/USAGE.md#api-reference)
 - [Runnable example app](example) · [Live template gallery](doc/USAGE.md#reference-template-gallery)
 - [Issues and feedback](https://github.com/VietHoangTran/flutter_admob_native_ads/issues)
+
+## Detailed native ad revenue (opt-in)
+
+`onAdPaidDetailed` is available on `NativeAdEvents` and `NativeAdWidget`.
+`onAdPaid` keeps its existing behavior. Detailed reporting is off by default
+and applies to native ads only. An ad rebound from cache may be ineligible
+because the SDK does not identify distinct impressions in the paid callback.
+
+```dart
+// Use a fresh opaque token supplied by your app on every opt-in.
+await setNativePaidReportingEpoch(freshEpoch);
+
+final seenImpressions = <String>{};
+final events = NativeAdEvents(
+  onAdPaidDetailed: (event) {
+    if (!seenImpressions.add(event.impressionKey)) return;
+    final amount = event.valueMicros / 1000000;
+    recordRevenue(amount, event.currencyCode);
+  },
+);
+// Pass events to NativeAdController, or use onAdPaidDetailed on NativeAdWidget.
+
+// When opt-in is revoked:
+await setNativePaidReportingEpoch(null);
+```
+
+Keep `impressionKey` and `reportingEpoch` local; do not send them to revenue
+endpoints. The setter propagates native failures and leaves the Dart gate closed
+on failure. Events that arrive before opt-in is acknowledged are not replayed.
+
+### Verify with Google test ads
+
+From `example/`, run the smoke test for a connected emulator or simulator
+(use `flutter devices` to find its ID):
+
+```sh
+flutter test -d <android-device-id> integration_test/android_paid_smoke_test.dart
+flutter test -d <ios-device-id> integration_test/ios_paid_smoke_test.dart
+```
+
+The tests cover initial reporting, a new impression key after reload, and
+revocation without disabling the legacy `onAdPaid` callback. A test ad can
+report `valueMicros: 0`; this does not indicate a reporting failure.
 
 MIT License — see [LICENSE](LICENSE). Maintained by
 [VietHoangTran](https://github.com/VietHoangTran).

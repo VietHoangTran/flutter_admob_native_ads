@@ -78,15 +78,8 @@ class NativeAdPlatformView(
 
         val plugin = FlutterAdmobNativeAdsPlugin.getInstance()
 
-        // Register callback FIRST to avoid missing ads that load between check and register
+        // Registration also delivers any cached ad synchronously.
         plugin?.registerAdLoadedCallback(controllerId, adLoadedCallback)
-
-        // THEN check if ad is already loaded (from cache/previous load)
-        val existingAd = plugin?.getPreloadedAd(controllerId)
-        if (existingAd != null) {
-            log("Native ad already loaded, populating view immediately")
-            onAdLoaded(existingAd)
-        }
     }
 
     private fun onAdLoaded(nativeAd: NativeAd) {
@@ -186,6 +179,7 @@ class NativeAdPlatformView(
         }
 
         // Register the native ad
+        controllerId?.let { FlutterAdmobNativeAdsPlugin.getAdLoader(it)?.recordPaidBinding(nativeAd) }
         adView.setNativeAd(nativeAd)
 
         log("Ad view populated successfully")

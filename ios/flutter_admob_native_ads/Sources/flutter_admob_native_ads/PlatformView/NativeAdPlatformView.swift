@@ -177,6 +177,9 @@ class NativeAdPlatformView: NSObject, FlutterPlatformView {
         }
 
         // Register the native ad
+        if let controllerId = controllerId {
+            FlutterAdmobNativeAdsPlugin.shared()?.recordPaidBinding(controllerId: controllerId, ad: nativeAd)
+        }
         adView.nativeAd = nativeAd
     }
 

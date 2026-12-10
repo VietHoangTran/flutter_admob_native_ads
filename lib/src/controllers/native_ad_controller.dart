@@ -13,6 +13,36 @@ import 'ad_controller_mixin.dart';
 
 export 'native_ad_controller.dart' show NativeAdState;
 
+const _nativeChannel = MethodChannel('flutter_admob_native_ads');
+final _currencyPattern = RegExp(r'^[A-Z]{3}$');
+String? _activePaidEpoch;
+Object? _latestPaidRequest;
+Future<void> _paidUpdateTail = Future<void>.value();
+
+/// Enables detailed native paid events with a fresh opaque [epoch].
+/// Pass null to disable immediately. Native errors are returned to the caller
+/// and leave detailed reporting disabled for that request.
+Future<void> setNativePaidReportingEpoch(String? epoch) {
+  if (epoch != null && epoch.isEmpty) {
+    throw ArgumentError.value(epoch, 'epoch', 'Must not be empty');
+  }
+  final request = Object();
+  _latestPaidRequest = request;
+  _activePaidEpoch = null;
+  final update = _paidUpdateTail.then((_) async {
+    await _nativeChannel.invokeMethod<void>(
+      'setNativePaidReportingEpoch',
+      epoch,
+    );
+    if (identical(request, _latestPaidRequest)) _activePaidEpoch = epoch;
+  });
+  _paidUpdateTail = update.then<void>(
+    (_) {},
+    onError: (Object _, StackTrace _) {},
+  );
+  return update;
+}
+
 /// Global registry of all active controllers for method call dispatching.
 /// Changed from List to Map for O(1) lookup performance (audit fix #9).
 final _controllerRegistry = <String, NativeAdController>{};
@@ -21,9 +51,10 @@ final _controllerRegistry = <String, NativeAdController>{};
 /// Changed from O(N) iteration to O(1) direct lookup (audit fix #9).
 Future<dynamic> _globalMethodCallHandler(MethodCall call) async {
   // Extract controllerId from arguments for direct lookup
-  final controllerId = call.arguments?['controllerId'] as String?;
+  final args = call.arguments;
+  final controllerId = args is Map ? args['controllerId'] : null;
 
-  if (controllerId != null) {
+  if (controllerId is String) {
     final controller = _controllerRegistry[controllerId];
     if (controller != null) {
       await controller.handleMethodCall(call);
@@ -92,7 +123,7 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
 
   /// Method channel for platform communication.
   @override
-  final MethodChannel channel = const MethodChannel('flutter_admob_native_ads');
+  final MethodChannel channel = _nativeChannel;
 
   /// Current state of the ad.
   NativeAdState _state;
@@ -179,6 +210,35 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
 
   @override
   Future<dynamic> handleMethodCall(MethodCall call) async {
+    if (call.method == 'onAdPaidDetailed') {
+      final args = call.arguments;
+      if (isDisposed || args is! Map || args['controllerId'] != id) return;
+      final epoch = args['reportingEpoch'];
+      final key = args['impressionKey'];
+      final micros = args['valueMicros'];
+      final currency = args['currencyCode'];
+      if (epoch is! String ||
+          epoch.isEmpty ||
+          epoch != _activePaidEpoch ||
+          key is! String ||
+          key.isEmpty ||
+          micros is! int ||
+          micros < 0 ||
+          currency is! String ||
+          currency.length != 3 ||
+          !_currencyPattern.hasMatch(currency)) {
+        return;
+      }
+      events.onAdPaidDetailed?.call(
+        NativeAdPaidEvent(
+          impressionKey: key,
+          valueMicros: micros,
+          currencyCode: currency,
+          reportingEpoch: epoch,
+        ),
+      );
+      return;
+    }
     final target = call.arguments?['controllerId'] as String?;
     if (isDisposed || (target != null && target != id)) return;
     if (call.method == 'onAdLoaded' || call.method == 'onAdFailedToLoad') {

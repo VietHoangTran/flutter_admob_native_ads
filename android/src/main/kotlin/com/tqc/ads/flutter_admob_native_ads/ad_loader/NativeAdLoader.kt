@@ -24,7 +24,8 @@ class NativeAdLoader(
     private val controllerId: String,
     private val messenger: BinaryMessenger,
     private val enableDebugLogs: Boolean = false,
-    private val testDeviceIds: List<String>? = null
+    private val testDeviceIds: List<String>? = null,
+    private val paidEpoch: () -> String? = { null }
 ) {
     companion object {
         private const val TAG = "NativeAdLoader"
@@ -97,9 +98,14 @@ class NativeAdLoader(
         onAdLoadedCallback = callback
     }
 
-    /**
-     * Loads a native ad.
-     */
+    // SDK paid callbacks can arrive off the main thread.
+    @Volatile private var paidBindingCount = 0
+
+    internal fun recordPaidBinding(ad: NativeAd) {
+        if (loadedAd?.ad === ad && paidBindingCount < 2) paidBindingCount++
+    }
+
+    /** Loads a native ad. */
     fun loadAd() {
         if (destroyed) return
         val generation = ++requestGeneration
@@ -113,8 +119,12 @@ class NativeAdLoader(
                 loadedAd?.ad?.destroy()
                 log("Native ad loaded from SDK for adUnitId=$adUnitId")
 
+                paidBindingCount = 0
+                val impressionKey = java.util.UUID.randomUUID().toString()
                 ad.setOnPaidEventListener(OnPaidEventListener { adValue ->
                     if (destroyed || generation != requestGeneration) return@OnPaidEventListener
+                    val epoch = paidEpoch()
+                    val eligible = loadedAd?.ad === ad && paidBindingCount == 1
                     val valueInCurrency = adValue.valueMicros / 1_000_000.0
                     log(
                         "onAdPaid from SDK: valueMicros=${adValue.valueMicros} " +
@@ -125,6 +135,15 @@ class NativeAdLoader(
                         "value" to valueInCurrency,
                         "currencyCode" to adValue.currencyCode
                     ))
+                    if (epoch != null && eligible && adValue.valueMicros >= 0) {
+                        sendEvent("onAdPaidDetailed", mapOf(
+                            "controllerId" to controllerId,
+                            "impressionKey" to impressionKey,
+                            "valueMicros" to adValue.valueMicros,
+                            "currencyCode" to adValue.currencyCode,
+                            "reportingEpoch" to epoch
+                        ))
+                    }
                 })
 
                 // Store new ad with timestamp

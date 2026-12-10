@@ -3,13 +3,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../controllers/native_ad_controller.dart';
 import '../models/native_ad_events.dart';
 import '../models/native_ad_options.dart';
+import 'native_ad_theme.dart';
 import 'shimmer_ad_placeholder.dart';
 
 /// A widget that displays a native ad.
@@ -55,6 +56,7 @@ class NativeAdWidget extends StatefulWidget {
     this.onAdClicked,
     this.onAdImpression,
     this.onAdPaid,
+    this.onAdPaidDetailed,
     this.onCachedAdReady,
     this.autoLoad = true,
     this.visibilityThreshold = 0.5,
@@ -118,6 +120,9 @@ class NativeAdWidget extends StatefulWidget {
 
   /// Callback when a paid event is recorded.
   final void Function(double value, String currency)? onAdPaid;
+
+  /// Opt-in impression-level revenue callback for native ads.
+  final void Function(NativeAdPaidEvent event)? onAdPaidDetailed;
 
   /// Callback when a cached ad is ready to be shown.
   ///
@@ -186,6 +191,7 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
           onAdClicked: widget.onAdClicked,
           onAdImpression: widget.onAdImpression,
           onAdPaid: widget.onAdPaid,
+          onAdPaidDetailed: widget.onAdPaidDetailed,
           onCachedAdReady: _handleCachedAdReady,
         ),
       );
@@ -232,6 +238,7 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
           onAdClicked: widget.onAdClicked,
           onAdImpression: widget.onAdImpression,
           onAdPaid: widget.onAdPaid,
+          onAdPaidDetailed: widget.onAdPaidDetailed,
           onCachedAdReady: _handleCachedAdReady,
         ),
       );
@@ -387,7 +394,10 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
     final creationParams = {
       'controllerId': _controller.id,
       'isPreloaded': _controller.isPreloaded,
-      ..._effectiveOptions.toMap(brightness: Theme.of(context).brightness),
+      ..._effectiveOptions.toMap(
+        brightness: Theme.of(context).brightness,
+        defaultStyle: NativeAdTheme.maybeOf(context)?.style,
+      ),
     };
 
     // Creation parameters are only read once by native platform views. Recreate

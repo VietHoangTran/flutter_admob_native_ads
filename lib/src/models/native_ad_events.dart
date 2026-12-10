@@ -1,3 +1,18 @@
+/// Impression-level revenue reported by the native SDK.
+final class NativeAdPaidEvent {
+  const NativeAdPaidEvent({
+    required this.impressionKey,
+    required this.valueMicros,
+    required this.currencyCode,
+    required this.reportingEpoch,
+  });
+
+  final String impressionKey;
+  final int valueMicros;
+  final String currencyCode;
+  final String reportingEpoch;
+}
+
 /// Fires when a load or reload **attempt** starts (before network request).
 typedef OnNativeAdLoadAttemptStartedCallback = void Function();
 
@@ -55,6 +70,7 @@ class NativeAdEvents {
     this.onAdClicked,
     this.onAdImpression,
     this.onAdPaid,
+    this.onAdPaidDetailed,
     this.onAdOpened,
     this.onAdClosed,
     this.onCachedAdReady,
@@ -78,6 +94,9 @@ class NativeAdEvents {
   /// Callback when a paid event is recorded.
   final OnAdPaidCallback? onAdPaid;
 
+  /// Opt-in impression-level revenue callback for native ads.
+  final void Function(NativeAdPaidEvent event)? onAdPaidDetailed;
+
   /// Callback when ad opens overlay.
   final OnAdOpenedCallback? onAdOpened;
 
@@ -98,6 +117,7 @@ class NativeAdEvents {
     OnAdClickedCallback? onAdClicked,
     OnAdImpressionCallback? onAdImpression,
     OnAdPaidCallback? onAdPaid,
+    void Function(NativeAdPaidEvent event)? onAdPaidDetailed,
     OnAdOpenedCallback? onAdOpened,
     OnAdClosedCallback? onAdClosed,
     OnCachedAdReadyCallback? onCachedAdReady,
@@ -109,6 +129,7 @@ class NativeAdEvents {
       onAdClicked: onAdClicked ?? this.onAdClicked,
       onAdImpression: onAdImpression ?? this.onAdImpression,
       onAdPaid: onAdPaid ?? this.onAdPaid,
+      onAdPaidDetailed: onAdPaidDetailed ?? this.onAdPaidDetailed,
       onAdOpened: onAdOpened ?? this.onAdOpened,
       onAdClosed: onAdClosed ?? this.onAdClosed,
       onCachedAdReady: onCachedAdReady ?? this.onCachedAdReady,

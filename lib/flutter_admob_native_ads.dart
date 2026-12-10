@@ -82,6 +82,7 @@ export 'src/controllers/native_ad_controller.dart';
 export 'src/controllers/banner_ad_controller.dart';
 
 // Widgets
+export 'src/widgets/native_ad_theme.dart';
 export 'src/widgets/native_ad_widget.dart';
 export 'src/widgets/banner_ad_widget.dart';
 
