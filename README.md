@@ -16,12 +16,11 @@ preloading, and 12 customizable native layouts.
 ```yaml
 dependencies:
   flutter_admob_native_ads: ^1.2.0
-  material_ui: ^1.0.0
 ```
 
-Requires Flutter 3.44+ and Dart 3.12+. Use
-`package:material_ui/material_ui.dart` instead of `package:flutter/material.dart`
-for your app's Material theme so the ad widgets can inherit it.
+Requires Flutter 3.44+ and Dart 3.12+. Keep using
+`package:flutter/material.dart`; ad widgets inherit your app’s Material theme
+without an additional dependency.
 
 Run `flutter pub get`, then configure your AdMob **App ID** on both platforms.
 App IDs contain `~`; the ad unit IDs used in widgets contain `/`.
@@ -69,6 +68,22 @@ NativeAdWidget(
 
 Omit `style` to follow the Flutter light/dark theme, or provide a
 `NativeAdStyle` for custom colors and spacing.
+
+### Set a default native ad style
+
+Wrap your app in `NativeAdTheme` to keep native ads dark or light independently
+of the app or system theme:
+
+```dart
+NativeAdTheme(
+  style: NativeAdStyle.dark(), // Use NativeAdStyle.light() for always light.
+  child: MaterialApp(home: const HomePage()),
+)
+```
+
+You can also wrap just one screen. An explicit `NativeAdOptions.style` wins;
+otherwise the nearest `NativeAdTheme` applies. Without either, native ads
+follow the app's Material brightness. This does not affect banner ads.
 
 ## Banner Ads with Auto Reload
 

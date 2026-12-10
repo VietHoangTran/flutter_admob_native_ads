@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_admob_native_ads/flutter_admob_native_ads.dart';
@@ -30,7 +30,13 @@ void main() {
       );
       final options = NativeAdOptions(adUnitId: 'test-ad-unit', style: style);
       for (final brightness in Brightness.values) {
-        expect(options.toMap(brightness: brightness)['style'], style.toMap());
+        expect(
+          options.toMap(
+            brightness: brightness,
+            defaultStyle: NativeAdStyle.light(),
+          )['style'],
+          style.toMap(),
+        );
         expect(
           options
               .copyWith(enableDebugLogs: true)
@@ -78,13 +84,22 @@ void main() {
           );
         });
 
-        Future<void> show(Brightness brightness) => tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(brightness: brightness),
-            themeAnimationDuration: Duration.zero,
-            home: NativeAdWidget(controller: controller, autoLoad: false),
-          ),
-        );
+        Future<void> show(Brightness brightness, {NativeAdStyle? scoped}) =>
+            tester.pumpWidget(
+              MaterialApp(
+                theme: ThemeData(brightness: brightness),
+                themeAnimationDuration: Duration.zero,
+                home: scoped == null
+                    ? NativeAdWidget(controller: controller, autoLoad: false)
+                    : NativeAdTheme(
+                        style: scoped,
+                        child: NativeAdWidget(
+                          controller: controller,
+                          autoLoad: false,
+                        ),
+                      ),
+              ),
+            );
 
         Map<dynamic, dynamic> params() => platform == TargetPlatform.android
             ? tester
@@ -110,6 +125,19 @@ void main() {
         await show(Brightness.light);
         expect(viewKey(), lightKey);
         expect(params()['style']['headlineTextColor'], '#FF202124');
+        await show(Brightness.light, scoped: NativeAdStyle.dark());
+        expect(params()['style'], NativeAdStyle.dark().toMap());
+        expect(viewKey(), isNot(lightKey));
+        final customDark = NativeAdStyle.dark().copyWith(
+          headlineTextColor: Colors.pink,
+        );
+        await show(Brightness.light, scoped: customDark);
+        expect(params()['style'], customDark.toMap());
+        final darkKey = viewKey();
+        await show(Brightness.dark, scoped: NativeAdStyle.light());
+        expect(params()['style'], NativeAdStyle.light().toMap());
+        expect(viewKey(), isNot(darkKey));
+        expect(params()['controllerId'], controller.id);
         expect(requests, isNot(contains('loadAd')));
         expect(requests, isNot(contains('reloadAd')));
         await tester.pumpWidget(const SizedBox.shrink());

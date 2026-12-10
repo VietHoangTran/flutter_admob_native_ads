@@ -126,18 +126,21 @@ class NativeAdOptions {
 
   /// Converts this options instance to a Map for platform channel communication.
   ///
-  /// [brightness] selects a dark default when no explicit style was supplied.
-  /// Omitting it retains the light default for controller requests.
-  Map<String, dynamic> toMap({Brightness? brightness}) {
+  /// [defaultStyle] takes precedence over [brightness] when no explicit style
+  /// was supplied. Omitting both retains the light default for controller requests.
+  Map<String, dynamic> toMap({
+    Brightness? brightness,
+    NativeAdStyle? defaultStyle,
+  }) {
+    final resolvedStyle = _usesDefaultStyle
+        ? defaultStyle ??
+              (brightness == Brightness.dark ? NativeAdStyle.dark() : style)
+        : style;
     return {
       'adUnitId': adUnitId,
       'layoutType': layoutType.toInt(),
       'layoutTypeName': layoutType.name,
-      'style':
-          (_usesDefaultStyle && brightness == Brightness.dark
-                  ? NativeAdStyle.dark()
-                  : style)
-              .toMap(),
+      'style': resolvedStyle.toMap(),
       'enableDebugLogs': enableDebugLogs,
       'enableSmartPreload': enableSmartPreload,
       'enableSmartReload': enableSmartReload,
