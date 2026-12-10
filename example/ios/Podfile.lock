@@ -1,23 +1,13 @@
 PODS:
-  - connectivity_plus (0.0.1):
-    - Flutter
   - Flutter (1.0.0)
-  - flutter_admob_native_ads (1.1.0):
-    - Flutter
-    - Google-Mobile-Ads-SDK (~> 13.4.0)
   - Google-Mobile-Ads-SDK (13.4.0):
     - GoogleUserMessagingPlatform (>= 1.1)
   - GoogleUserMessagingPlatform (3.1.0)
-  - integration_test (0.0.1):
-    - Flutter
 
 DEPENDENCIES:
-  - connectivity_plus (from `.symlinks/plugins/connectivity_plus/ios`)
   - Flutter (from `Flutter`)
-  - flutter_admob_native_ads (from `.symlinks/plugins/flutter_admob_native_ads/ios`)
   - Google-Mobile-Ads-SDK
   - GoogleUserMessagingPlatform
-  - integration_test (from `.symlinks/plugins/integration_test/ios`)
 
 SPEC REPOS:
   trunk:
@@ -25,23 +15,14 @@ SPEC REPOS:
     - GoogleUserMessagingPlatform
 
 EXTERNAL SOURCES:
-  connectivity_plus:
-    :path: ".symlinks/plugins/connectivity_plus/ios"
   Flutter:
     :path: Flutter
-  flutter_admob_native_ads:
-    :path: ".symlinks/plugins/flutter_admob_native_ads/ios"
-  integration_test:
-    :path: ".symlinks/plugins/integration_test/ios"
 
 SPEC CHECKSUMS:
-  connectivity_plus: cb623214f4e1f6ef8fe7403d580fdad517d2f7dd
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  flutter_admob_native_ads: 566a44820a7d4eb1f9c4e065437381deebdde3a0
   Google-Mobile-Ads-SDK: 5aa7af5189af2c75d1c32868062cf3692f1376f9
   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
-  integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e
 
 PODFILE CHECKSUM: af2f395843faf7eddf1dcaf1e8235027cd4b12ec
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

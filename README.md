@@ -15,13 +15,13 @@ preloading, and 12 customizable native layouts.
 
 ```yaml
 dependencies:
-  flutter_admob_native_ads: ^1.1.6
+  flutter_admob_native_ads: ^1.2.0
+  material_ui: ^1.0.0
 ```
 
-Requires Flutter 3.44+ and Dart 3.12+. Version 1.1.6 uses the standalone
-`material_ui` package. Add `material_ui: ^1.0.0` to your app dependencies and
-replace `package:flutter/material.dart` imports with
-`package:material_ui/material_ui.dart` so ad widgets inherit your app's theme.
+Requires Flutter 3.44+ and Dart 3.12+. Use
+`package:material_ui/material_ui.dart` instead of `package:flutter/material.dart`
+for your app's Material theme so the ad widgets can inherit it.
 
 Run `flutter pub get`, then configure your AdMob **App ID** on both platforms.
 App IDs contain `~`; the ad unit IDs used in widgets contain `/`.
@@ -135,9 +135,6 @@ This reference is separate from the 12 supported forms.
 - [Runnable example app](example) · [Live template gallery](doc/USAGE.md#reference-template-gallery)
 - [Issues and feedback](https://github.com/VietHoangTran/flutter_admob_native_ads/issues)
 
-MIT License — see [LICENSE](LICENSE). Maintained by
-[VietHoangTran](https://github.com/VietHoangTran).
-
 ## Detailed native ad revenue (opt-in)
 
 `onAdPaidDetailed` is available on `NativeAdEvents` and `NativeAdWidget`.
@@ -166,3 +163,20 @@ await setNativePaidReportingEpoch(null);
 Keep `impressionKey` and `reportingEpoch` local; do not send them to revenue
 endpoints. The setter propagates native failures and leaves the Dart gate closed
 on failure. Events that arrive before opt-in is acknowledged are not replayed.
+
+### Verify with Google test ads
+
+From `example/`, run the smoke test for a connected emulator or simulator
+(use `flutter devices` to find its ID):
+
+```sh
+flutter test -d <android-device-id> integration_test/android_paid_smoke_test.dart
+flutter test -d <ios-device-id> integration_test/ios_paid_smoke_test.dart
+```
+
+The tests cover initial reporting, a new impression key after reload, and
+revocation without disabling the legacy `onAdPaid` callback. A test ad can
+report `valueMicros: 0`; this does not indicate a reporting failure.
+
+MIT License — see [LICENSE](LICENSE). Maintained by
+[VietHoangTran](https://github.com/VietHoangTran).
