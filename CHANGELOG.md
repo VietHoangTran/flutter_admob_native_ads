@@ -1,3 +1,8 @@
+## 1.2.0 - 2026-12-10
+
+- Add opt-in detailed native ad paid callbacks with integer micros, impression keys, and reporting epochs on Android and iOS.
+- Preserve the legacy paid callback and avoid duplicate cached native ad binding on Android.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.

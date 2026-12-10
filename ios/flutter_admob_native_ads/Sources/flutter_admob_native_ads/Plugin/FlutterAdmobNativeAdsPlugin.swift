@@ -36,6 +36,19 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
     // View type for banner ads
     private static let viewTypeBanner = "flutter_admob_banner_ads"
 
+    private let paidEpochLock = NSLock()
+    private var nativePaidEpoch: String?
+
+    private func currentPaidEpoch() -> String? {
+        paidEpochLock.lock()
+        defer { paidEpochLock.unlock() }
+        return nativePaidEpoch
+    }
+
+    func recordPaidBinding(controllerId: String, ad: NativeAd) {
+        adLoaders[controllerId]?.recordPaidBinding(ad)
+    }
+
     private var channel: FlutterMethodChannel?
     private var bannerChannel: FlutterMethodChannel?
     private var adLoaders: [String: NativeAdLoader] = [:]
@@ -239,6 +252,16 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         switch call.method {
+        case "setNativePaidReportingEpoch":
+            let epoch = call.arguments as? String
+            guard call.arguments == nil || call.arguments is NSNull || epoch?.isEmpty == false else {
+                result(FlutterError(code: "INVALID_ARGS", message: "Expected a nonempty epoch or null", details: nil))
+                return
+            }
+            paidEpochLock.lock()
+            nativePaidEpoch = epoch
+            paidEpochLock.unlock()
+            result(nil)
         case "loadAd":
             handleLoadAd(call, result: result)
         case "reloadAd":
@@ -293,7 +316,8 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             adUnitId: adUnitId,
             controllerId: controllerId,
             channel: channel,
-            enableDebugLogs: enableDebugLogs
+            enableDebugLogs: enableDebugLogs,
+            paidEpoch: { [weak self] in self?.currentPaidEpoch() }
         )
 
         // Set delegate to receive ad loaded events
@@ -338,7 +362,8 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             adUnitId: adUnitId,
             controllerId: controllerId,
             channel: channel,
-            enableDebugLogs: enableDebugLogs
+            enableDebugLogs: enableDebugLogs,
+            paidEpoch: { [weak self] in self?.currentPaidEpoch() }
         )
 
         // Set delegate to receive ad loaded events

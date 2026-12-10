@@ -58,6 +58,12 @@ class NativeAdLoader: NSObject {
     let controllerId: String  // Made internal for plugin access
     private let channel: FlutterMethodChannel
     private let enableDebugLogs: Bool
+    private let paidEpoch: () -> String?
+    private var paidBindingCount = 0
+
+    func recordPaidBinding(_ ad: NativeAd) {
+        if loadedAd?.ad === ad && paidBindingCount < 2 { paidBindingCount += 1 }
+    }
 
     private var adLoader: AdLoader?
     private var loadedAd: LoadedAd?
@@ -74,12 +80,14 @@ class NativeAdLoader: NSObject {
         adUnitId: String,
         controllerId: String,
         channel: FlutterMethodChannel,
-        enableDebugLogs: Bool = false
+        enableDebugLogs: Bool = false,
+        paidEpoch: @escaping () -> String? = { nil }
     ) {
         self.adUnitId = adUnitId
         self.controllerId = controllerId
         self.channel = channel
         self.enableDebugLogs = enableDebugLogs
+        self.paidEpoch = paidEpoch
         super.init()
     }
 
@@ -169,6 +177,15 @@ class NativeAdLoader: NSObject {
         }
     }
 
+    // AdValue.value is denominated in currency units, not micros.
+    static func paidMicros(_ value: NSDecimalNumber) -> Int64? {
+        guard value != .notANumber, value.compare(NSDecimalNumber.zero) != .orderedAscending else { return nil }
+        let micros = value.multiplying(byPowerOf10: 6)
+        guard micros != .notANumber,
+              micros.compare(NSDecimalNumber(value: Int64.max)) != .orderedDescending else { return nil }
+        return micros.int64Value
+    }
+
     private func rootViewController() -> UIViewController? {
         return UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.windows.first }
@@ -212,13 +229,26 @@ extension NativeAdLoader: NativeAdLoaderDelegate {
             adUnitId: adUnitId
         )
 
-        nativeAd.paidEventHandler = { [weak self] adValue in
+        paidBindingCount = 0
+        let impressionKey = UUID().uuidString
+        nativeAd.paidEventHandler = { [weak self, weak nativeAd] adValue in
             guard let self = self else { return }
+            let epoch = self.paidEpoch()
             let valueInDollars = Double(truncating: adValue.value) / 1_000_000.0
             self.sendEvent("onAdPaid", arguments: [
                 "controllerId": self.controllerId,
                 "value": valueInDollars,
                 "currencyCode": adValue.currencyCode
+            ])
+            guard let epoch = epoch, let nativeAd = nativeAd,
+                  self.loadedAd?.ad === nativeAd, self.paidBindingCount == 1,
+                  let micros = Self.paidMicros(adValue.value) else { return }
+            self.sendEvent("onAdPaidDetailed", arguments: [
+                "controllerId": self.controllerId,
+                "impressionKey": impressionKey,
+                "valueMicros": micros,
+                "currencyCode": adValue.currencyCode,
+                "reportingEpoch": epoch
             ])
         }
 

@@ -150,6 +150,7 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
         }
     }
 
+    @Volatile private var nativePaidEpoch: String? = null
     private lateinit var channel: MethodChannel
     private lateinit var bannerChannel: MethodChannel
     private lateinit var context: Context
@@ -314,6 +315,15 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
+            "setNativePaidReportingEpoch" -> {
+                val epoch = call.arguments
+                if (epoch != null && (epoch !is String || epoch.isEmpty())) {
+                    result.error("INVALID_ARGS", "Expected a nonempty epoch or null", null)
+                } else {
+                    nativePaidEpoch = epoch as String?
+                    result.success(null)
+                }
+            }
             "loadAd" -> handleLoadAd(call, result)
             "reloadAd" -> handleReloadAd(call, result)
             "disposeAd" -> handleDisposeAd(call, result)
@@ -348,7 +358,8 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             controllerId = controllerId,
             messenger = messenger,
             enableDebugLogs = enableDebugLogs,
-            testDeviceIds = testDeviceIds
+            testDeviceIds = testDeviceIds,
+            paidEpoch = { nativePaidEpoch }
         )
 
         // Set callback to notify registered platform views
@@ -388,7 +399,8 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             controllerId = controllerId,
             messenger = messenger,
             enableDebugLogs = enableDebugLogs,
-            testDeviceIds = testDeviceIds
+            testDeviceIds = testDeviceIds,
+            paidEpoch = { nativePaidEpoch }
         )
 
         // Set callback to notify registered platform views
@@ -553,6 +565,7 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        nativePaidEpoch = null
         channel.setMethodCallHandler(null)
         bannerChannel.setMethodCallHandler(null)
 

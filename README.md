@@ -137,3 +137,32 @@ This reference is separate from the 12 supported forms.
 
 MIT License — see [LICENSE](LICENSE). Maintained by
 [VietHoangTran](https://github.com/VietHoangTran).
+
+## Detailed native ad revenue (opt-in)
+
+`onAdPaidDetailed` is available on `NativeAdEvents` and `NativeAdWidget`.
+`onAdPaid` keeps its existing behavior. Detailed reporting is off by default
+and applies to native ads only. An ad rebound from cache may be ineligible
+because the SDK does not identify distinct impressions in the paid callback.
+
+```dart
+// Use a fresh opaque token supplied by your app on every opt-in.
+await setNativePaidReportingEpoch(freshEpoch);
+
+final seenImpressions = <String>{};
+final events = NativeAdEvents(
+  onAdPaidDetailed: (event) {
+    if (!seenImpressions.add(event.impressionKey)) return;
+    final amount = event.valueMicros / 1000000;
+    recordRevenue(amount, event.currencyCode);
+  },
+);
+// Pass events to NativeAdController, or use onAdPaidDetailed on NativeAdWidget.
+
+// When opt-in is revoked:
+await setNativePaidReportingEpoch(null);
+```
+
+Keep `impressionKey` and `reportingEpoch` local; do not send them to revenue
+endpoints. The setter propagates native failures and leaves the Dart gate closed
+on failure. Events that arrive before opt-in is acknowledged are not replayed.
