@@ -1,3 +1,8 @@
+## [1.2.1] - 2026-12-14
+
+- Move Android native ad loader creation and requests off the main thread while preserving smart reload.
+- Cancel queued requests on disposal and discard stale callbacks, releasing any late native ads.
+
 ## [1.2.0] - 2026-12-10
 
 - Add opt-in detailed native ad paid callbacks with integer micros, impression keys, and reporting epochs on Android and iOS.
