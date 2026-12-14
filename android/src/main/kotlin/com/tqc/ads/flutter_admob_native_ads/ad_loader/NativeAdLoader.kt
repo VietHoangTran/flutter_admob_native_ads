@@ -13,12 +13,16 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdOptions
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 /**
  * Handles loading native ads from AdMob.
  */
-class NativeAdLoader(
+class NativeAdLoader internal constructor(
+    private val requestExecutor: Executor,
     private val context: Context,
     private val adUnitId: String,
     private val controllerId: String,
@@ -27,7 +31,19 @@ class NativeAdLoader(
     private val testDeviceIds: List<String>? = null,
     private val paidEpoch: () -> String? = { null }
 ) {
+    constructor(
+        context: Context,
+        adUnitId: String,
+        controllerId: String,
+        messenger: BinaryMessenger,
+        enableDebugLogs: Boolean = false,
+        testDeviceIds: List<String>? = null,
+        paidEpoch: () -> String? = { null }
+    ) : this(backgroundRequests, context, adUnitId, controllerId, messenger,
+        enableDebugLogs, testDeviceIds, paidEpoch)
+
     companion object {
+        private val backgroundRequests = Executors.newSingleThreadExecutor()
         private const val TAG = "NativeAdLoader"
         private const val CHANNEL_NAME = "flutter_admob_native_ads"
 
@@ -82,7 +98,7 @@ class NativeAdLoader(
             get() = maxOf(0, AD_TTL_MINUTES - ageMinutes)
     }
 
-    private var adLoader: AdLoader? = null
+    private var pendingRequest: FutureTask<Unit>? = null
     private var destroyed = false
     private var requestGeneration = 0
     private var loadedAd: LoadedAd? = null
@@ -98,8 +114,7 @@ class NativeAdLoader(
         onAdLoadedCallback = callback
     }
 
-    // SDK paid callbacks can arrive off the main thread.
-    @Volatile private var paidBindingCount = 0
+    private var paidBindingCount = 0
 
     internal fun recordPaidBinding(ad: NativeAd) {
         if (loadedAd?.ad === ad && paidBindingCount < 2) paidBindingCount++
@@ -109,81 +124,43 @@ class NativeAdLoader(
     fun loadAd() {
         if (destroyed) return
         val generation = ++requestGeneration
-        val adLoaderBuilder = AdLoader.Builder(context, adUnitId)
-            .forNativeAd { ad ->
-                if (destroyed || generation != requestGeneration) {
-                    ad.destroy()
-                    return@forNativeAd
-                }
-                // Destroy old ad if exists
-                loadedAd?.ad?.destroy()
-                log("Native ad loaded from SDK for adUnitId=$adUnitId")
-
-                paidBindingCount = 0
-                val impressionKey = java.util.UUID.randomUUID().toString()
-                ad.setOnPaidEventListener(OnPaidEventListener { adValue ->
-                    if (destroyed || generation != requestGeneration) return@OnPaidEventListener
-                    val epoch = paidEpoch()
-                    val eligible = loadedAd?.ad === ad && paidBindingCount == 1
-                    val valueInCurrency = adValue.valueMicros / 1_000_000.0
-                    log(
-                        "onAdPaid from SDK: valueMicros=${adValue.valueMicros} " +
-                            "value=$valueInCurrency currency=${adValue.currencyCode}"
-                    )
-                    sendEvent("onAdPaid", mapOf(
-                        "controllerId" to controllerId,
-                        "value" to valueInCurrency,
-                        "currencyCode" to adValue.currencyCode
-                    ))
-                    if (epoch != null && eligible && adValue.valueMicros >= 0) {
-                        sendEvent("onAdPaidDetailed", mapOf(
-                            "controllerId" to controllerId,
-                            "impressionKey" to impressionKey,
-                            "valueMicros" to adValue.valueMicros,
-                            "currencyCode" to adValue.currencyCode,
-                            "reportingEpoch" to epoch
-                        ))
-                    }
-                })
-
-                // Store new ad with timestamp
-                loadedAd = LoadedAd(
-                    ad = ad,
-                    adUnitId = adUnitId
-                )
-
-                onAdLoadedCallback?.invoke(ad)
-                sendEvent("onAdLoaded", mapOf("controllerId" to controllerId))
+        pendingRequest?.cancel(false)
+        val request = FutureTask {
+            try {
+                requestAd(generation)
+            } catch (error: RuntimeException) {
+                onLoadFailure(generation, error.message ?: "Native ad request failed", AdRequest.ERROR_CODE_INTERNAL_ERROR)
             }
-            .withAdListener(object : AdListener() {
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    if (destroyed || generation != requestGeneration) return
-                    log("Ad failed to load: ${error.message} (code: ${error.code})")
-                    sendEvent("onAdFailedToLoad", mapOf(
-                        "controllerId" to controllerId,
-                        "error" to error.message,
-                        "errorCode" to error.code
-                    ))
-                }
+        }
+        pendingRequest = request
+        requestExecutor.execute(request)
+    }
 
-                override fun onAdClicked() {
-                    if (destroyed || generation != requestGeneration) return
+    private fun requestAd(generation: Int) {
+        val adLoaderBuilder = AdLoader.Builder(context, adUnitId)
+            .forNativeAd { ad -> onNativeAdLoaded(generation, ad) }
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) =
+                    onLoadFailure(generation, error.message, error.code)
+
+                override fun onAdClicked() = onMain {
+                    if (destroyed || generation != requestGeneration) return@onMain
                     sendEvent("onAdClicked", mapOf("controllerId" to controllerId))
                 }
 
-                override fun onAdImpression() {
-                    if (destroyed || generation != requestGeneration) return
+                override fun onAdImpression() = onMain {
+                    if (destroyed || generation != requestGeneration) return@onMain
                     log("onAdImpression from SDK")
                     sendEvent("onAdImpression", mapOf("controllerId" to controllerId))
                 }
 
-                override fun onAdOpened() {
-                    if (destroyed || generation != requestGeneration) return
+                override fun onAdOpened() = onMain {
+                    if (destroyed || generation != requestGeneration) return@onMain
                     sendEvent("onAdOpened", mapOf("controllerId" to controllerId))
                 }
 
-                override fun onAdClosed() {
-                    if (destroyed || generation != requestGeneration) return
+                override fun onAdClosed() = onMain {
+                    if (destroyed || generation != requestGeneration) return@onMain
                     sendEvent("onAdClosed", mapOf("controllerId" to controllerId))
                 }
             })
@@ -194,7 +171,7 @@ class NativeAdLoader(
                     .build()
             )
 
-        adLoader = adLoaderBuilder.build()
+        val adLoader = adLoaderBuilder.build()
 
         val adRequestBuilder = AdRequest.Builder()
 
@@ -203,7 +180,65 @@ class NativeAdLoader(
             adRequestBuilder.addTestDevice(deviceId)
         }
 
-        adLoader?.loadAd(adRequestBuilder.build())
+        adLoader.loadAd(adRequestBuilder.build())
+    }
+
+    private fun onLoadFailure(generation: Int, message: String, code: Int) = onMain {
+        if (destroyed || generation != requestGeneration) return@onMain
+        log("Ad failed to load: $message (code: $code)")
+        sendEvent("onAdFailedToLoad", mapOf(
+            "controllerId" to controllerId,
+            "error" to message,
+            "errorCode" to code
+        ))
+    }
+
+    private fun onNativeAdLoaded(generation: Int, ad: NativeAd) = onMain {
+        if (destroyed || generation != requestGeneration) {
+            ad.destroy()
+            return@onMain
+        }
+        // Destroy old ad if exists
+        loadedAd?.ad?.destroy()
+        log("Native ad loaded from SDK for adUnitId=$adUnitId")
+
+        paidBindingCount = 0
+        val impressionKey = java.util.UUID.randomUUID().toString()
+        ad.setOnPaidEventListener(OnPaidEventListener { adValue ->
+            onMain paid@{
+                if (destroyed || generation != requestGeneration) return@paid
+                val epoch = paidEpoch()
+                val eligible = loadedAd?.ad === ad && paidBindingCount == 1
+                val valueInCurrency = adValue.valueMicros / 1_000_000.0
+                log(
+                    "onAdPaid from SDK: valueMicros=${adValue.valueMicros} " +
+                        "value=$valueInCurrency currency=${adValue.currencyCode}"
+                )
+                sendEvent("onAdPaid", mapOf(
+                    "controllerId" to controllerId,
+                    "value" to valueInCurrency,
+                    "currencyCode" to adValue.currencyCode
+                ))
+                if (epoch != null && eligible && adValue.valueMicros >= 0) {
+                    sendEvent("onAdPaidDetailed", mapOf(
+                        "controllerId" to controllerId,
+                        "impressionKey" to impressionKey,
+                        "valueMicros" to adValue.valueMicros,
+                        "currencyCode" to adValue.currencyCode,
+                        "reportingEpoch" to epoch
+                    ))
+                }
+            }
+        })
+
+        // Store new ad with timestamp
+        loadedAd = LoadedAd(
+            ad = ad,
+            adUnitId = adUnitId
+        )
+
+        onAdLoadedCallback?.invoke(ad)
+        sendEvent("onAdLoaded", mapOf("controllerId" to controllerId))
     }
 
     /**
@@ -261,9 +296,10 @@ class NativeAdLoader(
     fun destroy() {
         destroyed = true
         requestGeneration++
+        pendingRequest?.cancel(false)
+        pendingRequest = null
         loadedAd?.ad?.destroy()
         loadedAd = null
-        adLoader = null
         onAdLoadedCallback = null
     }
 
@@ -271,18 +307,19 @@ class NativeAdLoader(
      * Sends an event to Flutter via method channel.
      */
     private fun sendEvent(method: String, arguments: Map<String, Any?>) {
-        val generation = requestGeneration
-        val emit = {
-            if (!destroyed && generation == requestGeneration) try {
-                channel.invokeMethod(method, arguments)
-            } catch (e: Exception) {
-                log("Error sending event $method: ${e.message}")
-            }
+        if (destroyed) return
+        try {
+            channel.invokeMethod(method, arguments)
+        } catch (e: Exception) {
+            log("Error sending event $method: ${e.message}")
         }
+    }
+
+    private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            emit()
+            action()
         } else {
-            mainHandler.post { emit() }
+            mainHandler.post { action() }
         }
     }
 
