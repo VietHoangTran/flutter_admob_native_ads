@@ -15,12 +15,11 @@ preloading, and 12 customizable native layouts.
 
 ```yaml
 dependencies:
-  flutter_admob_native_ads: ^1.2.0
+  flutter_admob_native_ads: ^1.2.2
 ```
 
-Requires Flutter 3.44+ and Dart 3.12+. Keep using
-`package:flutter/material.dart`; ad widgets inherit your app’s Material theme
-without an additional dependency.
+Requires Flutter 3.44+ and Dart 3.12+. The plugin uses `material_ui` internally
+and ad widgets still inherit your app’s Material theme.
 
 Run `flutter pub get`, then configure your AdMob **App ID** on both platforms.
 App IDs contain `~`; the ad unit IDs used in widgets contain `/`.
@@ -105,13 +104,17 @@ BannerAdWidget(
 
 Both examples enable an automatic reload attempt every **60 seconds**. A reload
 proceeds only while the app is in the foreground, the ad is visible, and the
-network is available. Failed reloads use the configured retry delay.
+network is available. A failed Smart Reload is retried up to three times, with
+waits of **12s → 24s → 48s** by default. The periodic timer cannot bypass those
+waits. If all three retries fail, automatic reload stops; call
+`controller.triggerSmartReload()` to start a new cycle when the ad is eligible
+for reload. A successful reload resets the retry budget.
 
 | Option | Purpose |
 | --- | --- |
 | `enableSmartReload: true` | Enable visibility-aware reload handling. Disabled by default. |
-| `reloadIntervalSeconds: 60` | Attempt reload every 60 seconds. `null` disables the interval timer. |
-| `retryDelaySeconds: 12` | Wait 12 seconds before retrying a failed reload. |
+| `reloadIntervalSeconds: 60` | Attempt reload every 60 seconds. Use `0` to disable periodic reloads. |
+| `retryDelaySeconds: 12` | Base delay for retries. The three waits are 1×, 2×, and 4× this value. |
 
 The widgets track visibility automatically; their default `visibilityThreshold`
 is `0.5`. For manual loading, preloading, or explicit `reload()` calls, use a

@@ -24,7 +24,7 @@ typedef PreloadTriggerCallback = Future<void> Function();
 /// 3. If cache hit → Destroy old ad, show cached ad, trigger preload
 /// 4. If no cache → Request new ad directly
 /// 5. On success → Destroy old ad, show new ad
-/// 6. On failure → Delay 10-15s, retry from start
+/// 6. On failure → Retry up to three times at 1×, 2× and 4× the base delay
 /// 7. Remote config can trigger reload at intervals
 ///
 /// Example:
@@ -79,6 +79,9 @@ class ReloadScheduler {
   // State
   bool _isAdVisible = false;
   bool _isReloading = false;
+  static const _maxRetries = 3;
+  int _retriesScheduled = 0;
+  bool _retryLimitReached = false;
   Timer? _retryTimer;
   Timer? _remoteConfigTimer;
   StreamSubscription? _lifecycleSubscription;
@@ -130,7 +133,7 @@ class ReloadScheduler {
       Duration(seconds: reloadIntervalSeconds!),
       (_) {
         _log('⏰ Remote config timer triggered (${reloadIntervalSeconds}s)');
-        triggerReload();
+        _tryReload();
       },
     );
     _log('⏰ Remote config timer started: ${reloadIntervalSeconds}s interval');
@@ -142,7 +145,7 @@ class ReloadScheduler {
     if (seconds != null && seconds > 0) {
       _remoteConfigTimer = Timer.periodic(Duration(seconds: seconds), (_) {
         _log('⏰ Remote config timer triggered (${seconds}s)');
-        triggerReload();
+        _tryReload();
       });
       _log('⏰ Remote config interval updated: ${seconds}s');
     }
@@ -202,7 +205,16 @@ class ReloadScheduler {
   /// 3. If cache → show cached, trigger preload
   /// 4. If no cache → request new ad
   void triggerReload() {
-    if (_isDisposed) return;
+    if (_retryLimitReached && checkVisibility()) {
+      _resetRetryBudget();
+    }
+    _tryReload();
+  }
+
+  void _tryReload() {
+    if (_isDisposed || _retryLimitReached || (_retryTimer?.isActive ?? false)) {
+      return;
+    }
 
     _log('🔄 Reload triggered');
 
@@ -243,7 +255,7 @@ class ReloadScheduler {
         _log('📥 Starting background preload for next cycle...');
         preloadTriggerCallback();
 
-        _isReloading = false;
+        onReloadSuccess();
       } catch (e) {
         _log('❌ Error during cache swap: $e');
         _handleReloadFailure();
@@ -270,14 +282,12 @@ class ReloadScheduler {
 
     _log('✅ Reload completed successfully');
     _isReloading = false;
-    _retryTimer?.cancel();
+    _resetRetryBudget();
   }
 
-  /// Called when reload fails.
-  ///
-  /// Schedules retry with delay (10-15s).
+  /// Called when reload fails. Schedules a bounded exponential retry.
   void onReloadFailed() {
-    if (_isDisposed) return;
+    if (_isDisposed || !_isReloading) return;
 
     _log('❌ Reload failed');
     _handleReloadFailure();
@@ -286,14 +296,32 @@ class ReloadScheduler {
   void _handleReloadFailure() {
     _isReloading = false;
 
-    // Schedule retry with delay
-    _log('⏰ Scheduling retry in ${retryDelaySeconds}s...');
-    _retryTimer?.cancel();
-    _retryTimer = Timer(Duration(seconds: retryDelaySeconds), () {
-      if (_isDisposed) return;
-      _log('🔄 Retry after ${retryDelaySeconds}s delay');
-      triggerReload();
+    if (_isDisposed || _retryLimitReached || (_retryTimer?.isActive ?? false)) {
+      return;
+    }
+    if (_retriesScheduled >= _maxRetries) {
+      _retryLimitReached = true;
+      _log('Retry limit reached; waiting for a manual trigger');
+      return;
+    }
+
+    final baseDelay = retryDelaySeconds > 0 ? retryDelaySeconds : 12;
+    final delay = Duration(seconds: baseDelay * (1 << _retriesScheduled));
+    _retriesScheduled++;
+    _log(
+      'Scheduling retry $_retriesScheduled/$_maxRetries in ${delay.inSeconds}s',
+    );
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      _tryReload();
     });
+  }
+
+  void _resetRetryBudget() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retriesScheduled = 0;
+    _retryLimitReached = false;
   }
 
   void _cancelPendingOperations() {

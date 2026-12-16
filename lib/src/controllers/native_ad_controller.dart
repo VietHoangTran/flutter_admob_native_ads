@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/ad_state_base.dart';
@@ -118,6 +119,9 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   /// Configuration options for the ad.
   final NativeAdOptions options;
 
+  static int _diagnosticRequest = 0;
+  String? _diagnosticRequestId;
+
   /// Event callbacks for ad lifecycle events.
   NativeAdEvents events;
 
@@ -196,6 +200,7 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   Future<void> performLoad() async {
     if (isDisposed || _requestPending) return;
     _requestPending = true;
+    _beginDiagnosticRequest();
     await super.performLoad();
     if (hasError) _requestPending = false;
   }
@@ -204,8 +209,13 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   Future<void> performReload() async {
     if (isDisposed || _requestPending) return;
     _requestPending = true;
+    _beginDiagnosticRequest();
     await super.performReload();
     if (hasError) _requestPending = false;
+  }
+
+  void _beginDiagnosticRequest() {
+    _diagnosticRequestId = kDebugMode ? 'native-${++_diagnosticRequest}' : null;
   }
 
   @override
@@ -258,7 +268,8 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   // AdControllerMixin implementation
 
   @override
-  Map<String, dynamic> get optionsMap => options.toMap();
+  Map<String, dynamic> get optionsMap =>
+      options.toMap(diagnosticRequestId: _diagnosticRequestId);
 
   @override
   bool get enableDebugLogs => options.enableDebugLogs;

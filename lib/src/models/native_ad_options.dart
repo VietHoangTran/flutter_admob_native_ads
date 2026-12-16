@@ -34,6 +34,7 @@ class NativeAdOptions {
     this.requestTimeout,
     this.customExtras,
     this.testDeviceIds,
+    this.diagnosticPlacement,
   }) : _usesDefaultStyle = style == null,
        style = style ?? NativeAdStyle();
 
@@ -111,6 +112,9 @@ class NativeAdOptions {
   /// Ads on these devices will show test ads even in production.
   final List<String>? testDeviceIds;
 
+  /// App-owned placement label used only for sanitized native diagnostics.
+  final String? diagnosticPlacement;
+
   /// Validates the ad unit ID format.
   ///
   /// Returns true if the ad unit ID appears to be valid.
@@ -131,6 +135,7 @@ class NativeAdOptions {
   Map<String, dynamic> toMap({
     Brightness? brightness,
     NativeAdStyle? defaultStyle,
+    String? diagnosticRequestId,
   }) {
     final resolvedStyle = _usesDefaultStyle
         ? defaultStyle ??
@@ -149,6 +154,9 @@ class NativeAdOptions {
       'requestTimeoutMs': requestTimeout?.inMilliseconds,
       'customExtras': customExtras,
       'testDeviceIds': testDeviceIds,
+      if (diagnosticPlacement != null)
+        'diagnosticPlacement': diagnosticPlacement,
+      'diagnosticRequestId': ?diagnosticRequestId,
     };
   }
 
@@ -165,6 +173,7 @@ class NativeAdOptions {
     Duration? requestTimeout,
     Map<String, dynamic>? customExtras,
     List<String>? testDeviceIds,
+    String? diagnosticPlacement,
   }) {
     return NativeAdOptions(
       adUnitId: adUnitId ?? this.adUnitId,
@@ -179,6 +188,7 @@ class NativeAdOptions {
       requestTimeout: requestTimeout ?? this.requestTimeout,
       customExtras: customExtras ?? this.customExtras,
       testDeviceIds: testDeviceIds ?? this.testDeviceIds,
+      diagnosticPlacement: diagnosticPlacement ?? this.diagnosticPlacement,
     );
   }
 

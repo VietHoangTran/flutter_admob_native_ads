@@ -59,7 +59,11 @@ class NativeAdLoader: NSObject {
     private let channel: FlutterMethodChannel
     private let enableDebugLogs: Bool
     private let paidEpoch: () -> String?
+    private let diagnosticPlacement: String?
+    private let diagnosticRequestId: String?
+    private var currentDiagnosticRequestId: String?
     private var paidBindingCount = 0
+    private var requestStartedAt = ProcessInfo.processInfo.systemUptime
 
     func recordPaidBinding(_ ad: NativeAd) {
         if loadedAd?.ad === ad && paidBindingCount < 2 { paidBindingCount += 1 }
@@ -81,18 +85,24 @@ class NativeAdLoader: NSObject {
         controllerId: String,
         channel: FlutterMethodChannel,
         enableDebugLogs: Bool = false,
-        paidEpoch: @escaping () -> String? = { nil }
+        paidEpoch: @escaping () -> String? = { nil },
+        diagnosticPlacement: String? = nil,
+        diagnosticRequestId: String? = nil
     ) {
         self.adUnitId = adUnitId
         self.controllerId = controllerId
         self.channel = channel
         self.enableDebugLogs = enableDebugLogs
         self.paidEpoch = paidEpoch
+        self.diagnosticPlacement = diagnosticPlacement
+        self.diagnosticRequestId = diagnosticRequestId
         super.init()
     }
 
     /// Loads a native ad.
     func loadAd() {
+        requestStartedAt = ProcessInfo.processInfo.systemUptime
+        currentDiagnosticRequestId = diagnosticRequestId
         // Get root view controller
         guard let rootViewController = rootViewController() else {
             log("No root view controller available")
@@ -207,10 +217,24 @@ extension NativeAdLoader: AdLoaderDelegate {
         log("Ad failed to load: \(error.localizedDescription)")
 
         let nsError = error as NSError
+#if DEBUG
+        NSLog("AdMediation event=load_failure format=native placement=%@ request_id=%@ latency_ms=%lld error_domain=%@ error_code=%ld",
+              diagnosticPlacement ?? "unknown", currentDiagnosticRequestId ?? "unknown",
+              Int64((ProcessInfo.processInfo.systemUptime - requestStartedAt) * 1000),
+              nsError.domain, nsError.code)
+#endif
         sendEvent("onAdFailedToLoad", arguments: [
             "controllerId": controllerId,
             "error": error.localizedDescription,
-            "errorCode": nsError.code
+            "errorCode": nsError.code,
+            "diagnosticRequestId": currentDiagnosticRequestId ?? "unknown",
+            "diagnosticResult": [
+                "source": "unknown",
+                "adapter": "unknown",
+                "latencyMs": Int((ProcessInfo.processInfo.systemUptime - requestStartedAt) * 1000),
+                "errorDomain": nsError.domain,
+                "errorCode": nsError.code
+            ]
         ])
 
         delegate?.adLoader(self, didFailWithError: error)
@@ -254,8 +278,28 @@ extension NativeAdLoader: NativeAdLoaderDelegate {
 
         nativeAd.delegate = self
 
+        let response = nativeAd.responseInfo
+        let adapter = response.loadedAdNetworkResponseInfo
+        let source = adapter?.adSourceName ?? "unknown"
+        let adapterClass = adapter?.adNetworkClassName ?? "unknown"
+        let latency = Int((ProcessInfo.processInfo.systemUptime - requestStartedAt) * 1000)
+#if DEBUG
+        NSLog("AdMediation event=load_success format=native placement=%@ request_id=%@ latency_ms=%d source=%@ adapter=%@",
+              diagnosticPlacement ?? "unknown", currentDiagnosticRequestId ?? "unknown",
+              latency, source, adapterClass)
+        NSLog("AdMediation event=adapter_result format=native placement=%@ request_id=%@ latency_ms=%d source=%@ adapter=%@",
+              diagnosticPlacement ?? "unknown", currentDiagnosticRequestId ?? "unknown",
+              latency, source, adapterClass)
+#endif
         sendEvent("onAdLoaded", arguments: [
-            "controllerId": controllerId
+            "controllerId": controllerId,
+            "diagnosticResult": [
+                "source": source,
+                "adapter": adapterClass,
+                "latencyMs": latency,
+                "errorDomain": "unknown",
+                "errorCode": "unknown"
+            ]
         ])
 
         delegate?.adLoader(self, didReceiveNativeAd: nativeAd)
@@ -273,8 +317,17 @@ extension NativeAdLoader: NativeAdDelegate {
     }
 
     func nativeAdDidRecordImpression(_ nativeAd: NativeAd) {
+        let adapter = nativeAd.responseInfo.loadedAdNetworkResponseInfo
+        let source = adapter?.adSourceName ?? "unknown"
+#if DEBUG
+        NSLog("AdMediation event=impression format=native placement=%@ request_id=%@ source=%@",
+              diagnosticPlacement ?? "unknown", currentDiagnosticRequestId ?? "unknown", source)
+#endif
         sendEvent("onAdImpression", arguments: [
-            "controllerId": controllerId
+            "controllerId": controllerId,
+            "diagnosticRequestId": currentDiagnosticRequestId ?? "unknown",
+            "diagnosticSource": source,
+            "diagnosticAdapter": adapter?.adNetworkClassName ?? "unknown"
         ])
     }
 

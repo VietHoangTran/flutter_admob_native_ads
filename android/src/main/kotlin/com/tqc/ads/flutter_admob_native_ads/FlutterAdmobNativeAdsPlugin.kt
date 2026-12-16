@@ -341,6 +341,8 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
         val controllerId = call.argument<String>("controllerId")
         val adUnitId = call.argument<String>("adUnitId")
         val enableDebugLogs = call.argument<Boolean>("enableDebugLogs") ?: false
+        val diagnosticPlacement = call.argument<String>("diagnosticPlacement")
+        val diagnosticRequestId = call.argument<String>("diagnosticRequestId")
 
         if (controllerId.isNullOrEmpty() || adUnitId.isNullOrEmpty()) {
             result.error("INVALID_ARGS", "controllerId and adUnitId are required", null)
@@ -359,7 +361,9 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             messenger = messenger,
             enableDebugLogs = enableDebugLogs,
             testDeviceIds = testDeviceIds,
-            paidEpoch = { nativePaidEpoch }
+            paidEpoch = { nativePaidEpoch },
+            diagnosticPlacement = diagnosticPlacement,
+            diagnosticRequestId = diagnosticRequestId
         )
 
         // Set callback to notify registered platform views
@@ -377,6 +381,8 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
         val controllerId = call.argument<String>("controllerId")
         val adUnitId = call.argument<String>("adUnitId")
         val enableDebugLogs = call.argument<Boolean>("enableDebugLogs") ?: false
+        val diagnosticPlacement = call.argument<String>("diagnosticPlacement")
+        val diagnosticRequestId = call.argument<String>("diagnosticRequestId")
 
         if (controllerId.isNullOrEmpty() || adUnitId.isNullOrEmpty()) {
             result.error("INVALID_ARGS", "controllerId and adUnitId are required", null)
@@ -400,7 +406,9 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             messenger = messenger,
             enableDebugLogs = enableDebugLogs,
             testDeviceIds = testDeviceIds,
-            paidEpoch = { nativePaidEpoch }
+            paidEpoch = { nativePaidEpoch },
+            diagnosticPlacement = diagnosticPlacement,
+            diagnosticRequestId = diagnosticRequestId
         )
 
         // Set callback to notify registered platform views

@@ -1,3 +1,9 @@
+## [1.2.2] - 2026-12-16
+
+- Limit Smart Reload to three retries for native and banner ads, with default delays of 12, 24, and 48 seconds. Periodic reloads respect backoff and stop after the retry budget is exhausted; a manual Smart Reload can start a new cycle.
+- Add debug diagnostics for native ad requests, load results, and impressions on Android and iOS. Use `NativeAdOptions.diagnosticPlacement` to label a placement in the logs.
+- Migrate the plugin’s deprecated Flutter Material imports to `material_ui` and resolve static analysis findings without raising the minimum Flutter version.
+
 ## [1.2.1] - 2026-12-14
 
 - Move Android native ad loader creation and requests off the main thread while preserving smart reload.
