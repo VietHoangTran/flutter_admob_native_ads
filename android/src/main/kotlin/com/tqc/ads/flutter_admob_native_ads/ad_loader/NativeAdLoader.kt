@@ -29,7 +29,9 @@ class NativeAdLoader internal constructor(
     private val messenger: BinaryMessenger,
     private val enableDebugLogs: Boolean = false,
     private val testDeviceIds: List<String>? = null,
-    private val paidEpoch: () -> String? = { null }
+    private val paidEpoch: () -> String? = { null },
+    private val diagnosticPlacement: String? = null,
+    private val diagnosticRequestId: String? = null
 ) {
     constructor(
         context: Context,
@@ -38,9 +40,12 @@ class NativeAdLoader internal constructor(
         messenger: BinaryMessenger,
         enableDebugLogs: Boolean = false,
         testDeviceIds: List<String>? = null,
-        paidEpoch: () -> String? = { null }
+        paidEpoch: () -> String? = { null },
+        diagnosticPlacement: String? = null,
+        diagnosticRequestId: String? = null
     ) : this(backgroundRequests, context, adUnitId, controllerId, messenger,
-        enableDebugLogs, testDeviceIds, paidEpoch)
+        enableDebugLogs, testDeviceIds, paidEpoch, diagnosticPlacement,
+        diagnosticRequestId)
 
     companion object {
         private val backgroundRequests = Executors.newSingleThreadExecutor()
@@ -101,6 +106,8 @@ class NativeAdLoader internal constructor(
     private var pendingRequest: FutureTask<Unit>? = null
     private var destroyed = false
     private var requestGeneration = 0
+    private var requestStartedAt = 0L
+    private var requestId: String? = null
     private var loadedAd: LoadedAd? = null
     private var onAdLoadedCallback: ((NativeAd) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -124,6 +131,8 @@ class NativeAdLoader internal constructor(
     fun loadAd() {
         if (destroyed) return
         val generation = ++requestGeneration
+        requestStartedAt = android.os.SystemClock.elapsedRealtime()
+        requestId = diagnosticRequestId
         pendingRequest?.cancel(false)
         val request = FutureTask {
             try {
@@ -141,7 +150,7 @@ class NativeAdLoader internal constructor(
             .forNativeAd { ad -> onNativeAdLoaded(generation, ad) }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(error: LoadAdError) =
-                    onLoadFailure(generation, error.message, error.code)
+                    onLoadFailure(generation, error.message, error.code, error.domain, error.responseInfo)
 
                 override fun onAdClicked() = onMain {
                     if (destroyed || generation != requestGeneration) return@onMain
@@ -150,8 +159,26 @@ class NativeAdLoader internal constructor(
 
                 override fun onAdImpression() = onMain {
                     if (destroyed || generation != requestGeneration) return@onMain
+                    val response = loadedAd?.ad?.responseInfo
+                    val adapter = response?.loadedAdapterResponseInfo
+                    val source = adapter?.adSourceName
+                        ?.takeIf { it.isNotBlank() } ?: "unknown"
+                    val diagnostic = mapOf(
+                        "controllerId" to controllerId,
+                        "diagnosticRequestId" to requestId,
+                        "diagnosticSource" to source,
+                        "diagnosticAdapter" to (response?.mediationAdapterClassName ?: "unknown"),
+                        "diagnosticRequestId" to requestId
+                    )
+                    if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                        Log.d(
+                            "AdMediation",
+                            "event=impression format=native placement=${diagnosticPlacement ?: "unknown"} " +
+                                "request_id=${requestId ?: "unknown"} source=$source"
+                        )
+                    }
                     log("onAdImpression from SDK")
-                    sendEvent("onAdImpression", mapOf("controllerId" to controllerId))
+                    sendEvent("onAdImpression", diagnostic)
                 }
 
                 override fun onAdOpened() = onMain {
@@ -183,14 +210,44 @@ class NativeAdLoader internal constructor(
         adLoader.loadAd(adRequestBuilder.build())
     }
 
-    private fun onLoadFailure(generation: Int, message: String, code: Int) = onMain {
+    private fun onLoadFailure(
+        generation: Int,
+        message: String,
+        code: Int,
+        domain: String = "plugin",
+        response: com.google.android.gms.ads.ResponseInfo? = null,
+    ) = onMain {
         if (destroyed || generation != requestGeneration) return@onMain
         log("Ad failed to load: $message (code: $code)")
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d("AdMediation", "event=load_failure format=native " +
+                "placement=${diagnosticPlacement ?: "unknown"} " +
+                "request_id=${requestId ?: "unknown"} " +
+                "latency_ms=${android.os.SystemClock.elapsedRealtime() - requestStartedAt} " +
+                "error_domain=${nativeLogValue(domain)} error_code=$code")
+            logResponseInfo(response)
+        }
         sendEvent("onAdFailedToLoad", mapOf(
             "controllerId" to controllerId,
             "error" to message,
-            "errorCode" to code
+            "errorCode" to code,
+            "diagnosticRequestId" to requestId,
+            "diagnosticResult" to mapOf(
+                "source" to "unknown",
+                "adapter" to "unknown",
+                "latencyMs" to (android.os.SystemClock.elapsedRealtime() - requestStartedAt),
+                "errorDomain" to domain,
+                "errorCode" to code
+            )
         ))
+    }
+
+    private fun logResponseInfo(response: com.google.android.gms.ads.ResponseInfo?) {
+        for (line in nativeResponseInfoLines(response)) {
+            Log.d("AdMediation", "event=response_info format=native " +
+                "placement=${nativeLogValue(diagnosticPlacement)} " +
+                "request_id=${nativeLogValue(requestId)} $line")
+        }
     }
 
     private fun onNativeAdLoaded(generation: Int, ad: NativeAd) = onMain {
@@ -236,9 +293,35 @@ class NativeAdLoader internal constructor(
             ad = ad,
             adUnitId = adUnitId
         )
+        val response = ad.responseInfo
+        val adapter = response?.loadedAdapterResponseInfo
+        val source = adapter?.adSourceName?.takeIf { it.isNotBlank() } ?: "unknown"
+        val result = mapOf(
+            "source" to source,
+            "adapter" to (response?.mediationAdapterClassName ?: "unknown"),
+            "latencyMs" to (android.os.SystemClock.elapsedRealtime() - requestStartedAt),
+            "errorDomain" to "unknown",
+            "errorCode" to "unknown"
+        )
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d("AdMediation", "event=load_success format=native " +
+                "placement=${diagnosticPlacement ?: "unknown"} " +
+                "request_id=${requestId ?: "unknown"} " +
+                "source=$source adapter=${result["adapter"]} latency_ms=${result["latencyMs"]}")
+            Log.d("AdMediation", "event=adapter_result format=native " +
+                "placement=${diagnosticPlacement ?: "unknown"} " +
+                "request_id=${requestId ?: "unknown"} " +
+                "source=$source adapter=${result["adapter"]} latency_ms=${result["latencyMs"]}")
+        }
 
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            logResponseInfo(response)
+        }
         onAdLoadedCallback?.invoke(ad)
-        sendEvent("onAdLoaded", mapOf("controllerId" to controllerId))
+        sendEvent("onAdLoaded", mapOf(
+            "controllerId" to controllerId,
+            "diagnosticResult" to result
+        ))
     }
 
     /**
@@ -333,6 +416,28 @@ class NativeAdLoader internal constructor(
 /**
  * Helper method to add test device - handles deprecation.
  */
+private val unsafeNativeLogChars = Regex("[^A-Za-z0-9_.-]")
+
+private fun nativeLogValue(value: String?): String =
+    value?.take(128)?.replace(unsafeNativeLogChars, "_")?.ifBlank { null } ?: "unknown"
+
+internal fun nativeResponseInfoLines(response: com.google.android.gms.ads.ResponseInfo?): List<String> =
+    buildList {
+        if (response == null) {
+            add("response_info=unavailable")
+            return@buildList
+        }
+        val adapters = response.adapterResponses
+        add("response_info=available loaded_adapter=${nativeLogValue(response.mediationAdapterClassName)} " +
+            "adapter_count=${adapters.size}")
+        adapters.forEachIndexed { index, adapter ->
+            val error = adapter.adError
+            add("adapter_index=$index adapter=${nativeLogValue(adapter.adapterClassName)} " +
+                "source=${nativeLogValue(adapter.adSourceName)} latency_ms=${adapter.latencyMillis} " +
+                "error_domain=${nativeLogValue(error?.domain)} error_code=${error?.code ?: "none"}")
+        }
+    }
+
 private fun AdRequest.Builder.addTestDevice(deviceId: String): AdRequest.Builder {
     // Note: setTestDeviceIds is the new way, but we're using the builder pattern
     return this

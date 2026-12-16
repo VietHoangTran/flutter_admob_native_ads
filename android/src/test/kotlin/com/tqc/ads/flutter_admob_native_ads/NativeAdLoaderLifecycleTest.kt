@@ -58,6 +58,25 @@ internal class NativeAdLoaderLifecycleTest {
     }
 
     @Test
+    fun responseInfoLogsAdapterOutcomeWithoutRawErrorMessage() {
+        val response = Mockito.mock(com.google.android.gms.ads.ResponseInfo::class.java)
+        val adapter = Mockito.mock(com.google.android.gms.ads.AdapterResponseInfo::class.java)
+        val error = com.google.android.gms.ads.AdError(3, "private payload", "com.google.android.gms.ads")
+        Mockito.`when`(response.adapterResponses).thenReturn(listOf(adapter))
+        Mockito.`when`(adapter.adapterClassName).thenReturn("example.Adapter")
+        Mockito.`when`(adapter.adSourceName).thenReturn("Example Network")
+        Mockito.`when`(adapter.latencyMillis).thenReturn(42L)
+        Mockito.`when`(adapter.adError).thenReturn(error)
+
+        val line = com.tqc.ads.flutter_admob_native_ads.ad_loader.nativeResponseInfoLines(response).last()
+        kotlin.test.assertContains(line, "adapter=example.Adapter")
+        kotlin.test.assertContains(line, "source=Example_Network")
+        kotlin.test.assertContains(line, "latency_ms=42")
+        kotlin.test.assertContains(line, "error_domain=com.google.android.gms.ads error_code=3")
+        kotlin.test.assertFalse(line.contains("private payload"))
+    }
+
+    @Test
     fun expiredAdIsDestroyedAndRemoved() {
         Mockito.mockStatic(Looper::class.java).use { _ ->
             Mockito.mockConstruction(Handler::class.java).use { _ ->

@@ -27,6 +27,23 @@ void main() {
   });
 
   group('NativeAdOptions', () {
+    test('serializes optional diagnostic placement when set', () {
+      final options = NativeAdOptions(
+        adUnitId: 'test-ad-unit',
+        diagnosticPlacement: 'albumListNative',
+      );
+
+      expect(options.toMap()['diagnosticPlacement'], 'albumListNative');
+      final copied = options.copyWith(adUnitId: 'another-unit');
+      expect(copied.diagnosticPlacement, 'albumListNative');
+    });
+
+    test('omits diagnostic placement when unset for compatibility', () {
+      final options = NativeAdOptions(adUnitId: 'test-ad-unit');
+
+      expect(options.toMap().containsKey('diagnosticPlacement'), isFalse);
+    });
+
     test('creates with required parameters', () {
       final options = NativeAdOptions(adUnitId: 'ca-app-pub-xxx/xxx');
 

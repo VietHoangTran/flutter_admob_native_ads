@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_admob_native_ads/flutter_admob_native_ads.dart';
@@ -8,13 +9,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutter_admob_native_ads');
   late List<String> requests;
+  late List<String?> loadIds;
   late NativeAdController controller;
 
   setUp(() {
     requests = [];
+    loadIds = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           requests.add(call.method);
+          if (call.method == 'loadAd') {
+            loadIds.add(call.arguments['diagnosticRequestId'] as String?);
+          }
           return null;
         });
     controller = NativeAdController(
@@ -22,10 +28,68 @@ void main() {
     );
   });
 
+  test('load request includes diagnostic placement when configured', () async {
+    Map<dynamic, dynamic>? arguments;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'loadAd') arguments = call.arguments as Map;
+          return null;
+        });
+    await controller.dispose();
+    controller = NativeAdController(
+      options: NativeAdOptions(
+        adUnitId: 'test-native',
+        diagnosticPlacement: 'albumListNative',
+      ),
+    );
+
+    await controller.loadAd();
+
+    expect(arguments?['diagnosticPlacement'], 'albumListNative');
+  });
+
+  test(
+    'controllers send distinct IDs without duplicate Dart diagnostics',
+    () async {
+      final messages = <String>[];
+      final previous = debugPrint;
+      debugPrint = (message, {wrapWidth}) {
+        if (message?.startsWith('AdMediation') == true) messages.add(message!);
+      };
+      addTearDown(() => debugPrint = previous);
+      final other = NativeAdController(
+        options: NativeAdOptions(adUnitId: 'test-native'),
+      );
+      addTearDown(other.dispose);
+      await controller.loadAd();
+      await other.loadAd();
+      expect(loadIds, everyElement(isA<String>()));
+      expect(loadIds.toSet(), hasLength(2));
+      await controller.handleMethodCall(
+        MethodCall('onAdLoaded', {
+          'controllerId': controller.id,
+          'diagnosticRequestId': loadIds.first,
+        }),
+      );
+      expect(messages, isEmpty);
+    },
+  );
+
   tearDown(() async {
     await controller.dispose();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('load request omits placement when unset for compatibility', () async {
+    final sent = <Map<dynamic, dynamic>>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'loadAd') sent.add(call.arguments as Map);
+          return null;
+        });
+    await controller.loadAd();
+    expect(sent.single.containsKey('diagnosticPlacement'), isFalse);
   });
 
   test('native load failure is error, never ready or shown', () async {

@@ -300,6 +300,8 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
         }
 
         let enableDebugLogs = args["enableDebugLogs"] as? Bool ?? false
+        let diagnosticPlacement = args["diagnosticPlacement"] as? String
+        let diagnosticRequestId = args["diagnosticRequestId"] as? String
 
         print("[FlutterAdmobNativeAds] Loading ad for controller: \(controllerId)")
 
@@ -317,7 +319,9 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             controllerId: controllerId,
             channel: channel,
             enableDebugLogs: enableDebugLogs,
-            paidEpoch: { [weak self] in self?.currentPaidEpoch() }
+            paidEpoch: { [weak self] in self?.currentPaidEpoch() },
+            diagnosticPlacement: diagnosticPlacement,
+            diagnosticRequestId: diagnosticRequestId
         )
 
         // Set delegate to receive ad loaded events
@@ -342,6 +346,8 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
         }
 
         let enableDebugLogs = args["enableDebugLogs"] as? Bool ?? false
+        let diagnosticPlacement = args["diagnosticPlacement"] as? String
+        let diagnosticRequestId = args["diagnosticRequestId"] as? String
 
         print("[FlutterAdmobNativeAds] Reloading ad for controller: \(controllerId)")
 
@@ -363,7 +369,9 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             controllerId: controllerId,
             channel: channel,
             enableDebugLogs: enableDebugLogs,
-            paidEpoch: { [weak self] in self?.currentPaidEpoch() }
+            paidEpoch: { [weak self] in self?.currentPaidEpoch() },
+            diagnosticPlacement: diagnosticPlacement,
+            diagnosticRequestId: diagnosticRequestId
         )
 
         // Set delegate to receive ad loaded events
