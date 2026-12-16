@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'ad_layout_type.dart';
 import 'native_ad_style.dart';
 
-int _nativeDiagnosticId = 0;
-
 /// Configuration options for a native ad.
 ///
 /// This class contains all the settings needed to load and display
@@ -158,8 +156,7 @@ class NativeAdOptions {
       'testDeviceIds': testDeviceIds,
       if (diagnosticPlacement != null)
         'diagnosticPlacement': diagnosticPlacement,
-      if (diagnosticRequestId != null)
-        'diagnosticRequestId': diagnosticRequestId,
+      'diagnosticRequestId': ?diagnosticRequestId,
     };
   }
 
