@@ -1,3 +1,8 @@
+## [1.2.2] - 2026-12-16
+
+- Limit Smart Reload to three retries with exponential backoff.
+- Migrate deprecated Flutter Material imports and resolve analyzer findings.
+
 ## [1.2.1] - 2026-12-14
 
 - Move Android native ad loader creation and requests off the main thread while preserving smart reload.
