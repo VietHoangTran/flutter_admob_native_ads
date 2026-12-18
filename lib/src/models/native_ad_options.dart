@@ -3,6 +3,21 @@ import 'package:flutter/widgets.dart';
 import 'ad_layout_type.dart';
 import 'native_ad_style.dart';
 
+/// Preferred media shape for a native request, not a layout constraint.
+enum NativeMediaAspectRatio {
+  /// Accept any media shape without a preference.
+  any,
+
+  /// Prefer wider media (the historical default).
+  landscape,
+
+  /// Prefer taller media.
+  portrait,
+
+  /// Prefer equal width and height.
+  square,
+}
+
 /// Configuration options for a native ad.
 ///
 /// This class contains all the settings needed to load and display
@@ -35,8 +50,12 @@ class NativeAdOptions {
     this.customExtras,
     this.testDeviceIds,
     this.diagnosticPlacement,
+    this.mediaAspectRatio = NativeMediaAspectRatio.landscape,
   }) : _usesDefaultStyle = style == null,
        style = style ?? NativeAdStyle();
+
+  /// Media shape requested from the SDK. Does not resize the media view.
+  final NativeMediaAspectRatio mediaAspectRatio;
 
   /// The AdMob ad unit ID.
   ///
@@ -143,6 +162,7 @@ class NativeAdOptions {
         : style;
     return {
       'adUnitId': adUnitId,
+      'mediaAspectRatio': mediaAspectRatio.name,
       'layoutType': layoutType.toInt(),
       'layoutTypeName': layoutType.name,
       'style': resolvedStyle.toMap(),
@@ -174,6 +194,7 @@ class NativeAdOptions {
     Map<String, dynamic>? customExtras,
     List<String>? testDeviceIds,
     String? diagnosticPlacement,
+    NativeMediaAspectRatio? mediaAspectRatio,
   }) {
     return NativeAdOptions(
       adUnitId: adUnitId ?? this.adUnitId,
@@ -189,6 +210,7 @@ class NativeAdOptions {
       customExtras: customExtras ?? this.customExtras,
       testDeviceIds: testDeviceIds ?? this.testDeviceIds,
       diagnosticPlacement: diagnosticPlacement ?? this.diagnosticPlacement,
+      mediaAspectRatio: mediaAspectRatio ?? this.mediaAspectRatio,
     );
   }
 
@@ -231,6 +253,7 @@ class NativeAdOptions {
     if (identical(this, other)) return true;
     return other is NativeAdOptions &&
         other.adUnitId == adUnitId &&
+        other.mediaAspectRatio == mediaAspectRatio &&
         other.layoutType == layoutType &&
         other._usesDefaultStyle == _usesDefaultStyle &&
         other.style == style &&
@@ -242,6 +265,7 @@ class NativeAdOptions {
   @override
   int get hashCode =>
       adUnitId.hashCode ^
+      mediaAspectRatio.hashCode ^
       layoutType.hashCode ^
       style.hashCode ^
       _usesDefaultStyle.hashCode ^

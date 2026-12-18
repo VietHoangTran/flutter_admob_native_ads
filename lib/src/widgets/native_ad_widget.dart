@@ -148,6 +148,7 @@ class NativeAdWidget extends StatefulWidget {
 class _NativeAdWidgetState extends State<NativeAdWidget> {
   late NativeAdController _controller;
   bool _ownsController = false;
+  NativeAdEvents? _previousEvents;
   bool _isLoading = true;
   bool _hasError = false;
   String _errorMessage = '';
@@ -230,6 +231,7 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
 
     // Update events if using external controller
     if (!_ownsController) {
+      _previousEvents = _controller.events;
       _controller.updateEvents(
         NativeAdEvents(
           onLoadAttemptStarted: widget.onLoadAttemptStarted,
@@ -323,6 +325,19 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
   void didUpdateWidget(NativeAdWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    // Requests keep their controller's immutable options, even on reload.
+    if (oldWidget.controller != widget.controller ||
+        (_ownsController &&
+            oldWidget.options?.mediaAspectRatio !=
+                widget.options?.mediaAspectRatio)) {
+      _detachController();
+      _isLoading = true;
+      _hasError = false;
+      _initController();
+      if (_isVisible) _controller.updateVisibility(true);
+      return;
+    }
+
     // Update preloaded controller if changed
     if (oldWidget.preloadedController != widget.preloadedController) {
       _controller.setPreloadedAdController(widget.preloadedController);
@@ -335,14 +350,20 @@ class _NativeAdWidgetState extends State<NativeAdWidget> {
     }
   }
 
+  void _detachController() {
+    _stateSubscription?.cancel();
+    if (_ownsController) {
+      _controller.dispose();
+    } else if (_previousEvents case final events?) {
+      _controller.updateEvents(events);
+      _previousEvents = null;
+    }
+  }
+
   @override
   void dispose() {
     _viewabilityTimer?.cancel();
-    _stateSubscription?.cancel();
-
-    if (_ownsController) {
-      _controller.dispose();
-    }
+    _detachController();
     super.dispose();
   }
 

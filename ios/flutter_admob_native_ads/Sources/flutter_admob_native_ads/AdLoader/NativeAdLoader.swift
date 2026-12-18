@@ -59,6 +59,7 @@ class NativeAdLoader: NSObject {
     private let channel: FlutterMethodChannel
     private let enableDebugLogs: Bool
     private let paidEpoch: () -> String?
+    private let requestedRatio: MediaAspectRatio
     private let diagnosticPlacement: String?
     private let diagnosticRequestId: String?
     private var currentDiagnosticRequestId: String?
@@ -86,6 +87,7 @@ class NativeAdLoader: NSObject {
         channel: FlutterMethodChannel,
         enableDebugLogs: Bool = false,
         paidEpoch: @escaping () -> String? = { nil },
+        mediaAspectRatio: String? = nil,
         diagnosticPlacement: String? = nil,
         diagnosticRequestId: String? = nil
     ) {
@@ -94,6 +96,12 @@ class NativeAdLoader: NSObject {
         self.channel = channel
         self.enableDebugLogs = enableDebugLogs
         self.paidEpoch = paidEpoch
+        switch mediaAspectRatio {
+        case "any": requestedRatio = .any
+        case "portrait": requestedRatio = .portrait
+        case "square": requestedRatio = .square
+        default: requestedRatio = .landscape
+        }
         self.diagnosticPlacement = diagnosticPlacement
         self.diagnosticRequestId = diagnosticRequestId
         super.init()
@@ -116,7 +124,11 @@ class NativeAdLoader: NSObject {
 
         // Create ad loader
         let options = NativeAdMediaAdLoaderOptions()
-        options.mediaAspectRatio = .landscape
+        options.mediaAspectRatio = requestedRatio
+#if DEBUG
+        NSLog("AdMediation event=native_options request_id=%@ media_aspect_ratio=%ld",
+              currentDiagnosticRequestId ?? "unknown", requestedRatio.rawValue)
+#endif
 
         adLoader = AdLoader(
             adUnitID: adUnitId,

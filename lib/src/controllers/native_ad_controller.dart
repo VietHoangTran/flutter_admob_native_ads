@@ -375,7 +375,10 @@ class NativeAdController extends Object with AdControllerMixin<NativeAdState> {
   /// When reload is triggered and this controller has a cached ad,
   /// it will be shown immediately instead of requesting a new ad.
   void setPreloadedAdController(NativeAdController? controller) {
-    _preloadedAdController = controller;
+    _preloadedAdController =
+        controller?.options.mediaAspectRatio == options.mediaAspectRatio
+        ? controller
+        : null;
   }
 
   /// Updates the event callbacks.

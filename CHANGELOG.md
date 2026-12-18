@@ -1,3 +1,8 @@
+## [1.3.0] - 2026-12-18
+
+- Add `NativeAdOptions.mediaAspectRatio` for Android and iOS requests and reloads. Choose `any`, `portrait`, `square`, or the backwards-compatible `landscape` default.
+- Avoid reusing preloads with a different media preference. Log the requested SDK ratio in debug builds.
+
 ## [1.2.2] - 2026-12-16
 
 - Limit Smart Reload to three retries for native and banner ads, with default delays of 12, 24, and 48 seconds. Periodic reloads respect backoff and stop after the retry budget is exhausted; a manual Smart Reload can start a new cycle.

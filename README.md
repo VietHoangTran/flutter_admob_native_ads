@@ -15,7 +15,7 @@ preloading, and 12 customizable native layouts.
 
 ```yaml
 dependencies:
-  flutter_admob_native_ads: ^1.2.2
+  flutter_admob_native_ads: ^1.3.0
 ```
 
 Requires Flutter 3.44+ and Dart 3.12+. The plugin uses `material_ui` internally
@@ -56,6 +56,7 @@ import 'package:flutter_admob_native_ads/flutter_admob_native_ads.dart';
 NativeAdWidget(
   options: NativeAdOptions(
     adUnitId: 'YOUR_NATIVE_AD_UNIT_ID',
+    mediaAspectRatio: NativeMediaAspectRatio.any,
     layoutType: NativeAdLayoutType.form6,
     enableSmartReload: true,
     reloadIntervalSeconds: 60,
@@ -64,6 +65,13 @@ NativeAdWidget(
   height: NativeAdLayoutType.form6.recommendedHeight,
 )
 ```
+
+`mediaAspectRatio` sets the SDK request preference, not the size of the
+media view. Choose `any`, `portrait`, `square`, or `landscape` (default).
+When supplying a `NativeAdController`, configure the preference on its options
+and replace the controller to change it. Preloads must use the same preference.
+Debug `native_options` logs show the requested SDK value (1 = any, 2 = landscape,
+3 = portrait, 4 = square), not the shape of the returned creative.
 
 Omit `style` to follow the Flutter light/dark theme, or provide a
 `NativeAdStyle` for custom colors and spacing.

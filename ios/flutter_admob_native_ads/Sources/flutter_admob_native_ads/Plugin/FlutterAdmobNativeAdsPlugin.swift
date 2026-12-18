@@ -320,6 +320,7 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             channel: channel,
             enableDebugLogs: enableDebugLogs,
             paidEpoch: { [weak self] in self?.currentPaidEpoch() },
+            mediaAspectRatio: args["mediaAspectRatio"] as? String,
             diagnosticPlacement: diagnosticPlacement,
             diagnosticRequestId: diagnosticRequestId
         )
@@ -370,6 +371,7 @@ public class FlutterAdmobNativeAdsPlugin: NSObject, FlutterPlugin {
             channel: channel,
             enableDebugLogs: enableDebugLogs,
             paidEpoch: { [weak self] in self?.currentPaidEpoch() },
+            mediaAspectRatio: args["mediaAspectRatio"] as? String,
             diagnosticPlacement: diagnosticPlacement,
             diagnosticRequestId: diagnosticRequestId
         )

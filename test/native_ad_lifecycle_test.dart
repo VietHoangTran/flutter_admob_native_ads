@@ -28,6 +28,46 @@ void main() {
     );
   });
 
+  test('native requests preserve the legacy landscape preference', () async {
+    expect(controller.options.toMap()['mediaAspectRatio'], 'landscape');
+  });
+
+  for (final ratio in NativeMediaAspectRatio.values) {
+    test('${ratio.name} survives copying, loading and reloading', () async {
+      final options = controller.options.copyWith(mediaAspectRatio: ratio);
+      expect(options.copyWith().mediaAspectRatio, ratio);
+      expect(
+        options == controller.options,
+        ratio == NativeMediaAspectRatio.landscape,
+      );
+      await controller.dispose();
+      controller = NativeAdController(options: options);
+      final sent = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'loadAd' || call.method == 'reloadAd') {
+              sent.add('${call.method}:${call.arguments['mediaAspectRatio']}');
+            }
+            return null;
+          });
+      await controller.loadAd();
+      await controller.handleMethodCall(const MethodCall('onAdLoaded'));
+      await controller.reload();
+      expect(sent, ['loadAd:${ratio.name}', 'reloadAd:${ratio.name}']);
+    });
+  }
+
+  test('cached ad must match the requested ratio', () async {
+    final cached = NativeAdController(
+      options: controller.options.copyWith(
+        mediaAspectRatio: NativeMediaAspectRatio.square,
+      ),
+    )..state = NativeAdState.loaded;
+    addTearDown(cached.dispose);
+    controller.setPreloadedAdController(cached);
+    expect(controller.checkCachedAd(), isFalse);
+  });
+
   test('load request includes diagnostic placement when configured', () async {
     Map<dynamic, dynamic>? arguments;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

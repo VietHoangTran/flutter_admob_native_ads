@@ -6,6 +6,40 @@ import 'package:flutter_admob_native_ads/flutter_admob_native_ads.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
+  testWidgets('changing media preference replaces the owned request', (
+    tester,
+  ) async {
+    final visibility = VisibilityDetectorController.instance;
+    final interval = visibility.updateInterval;
+    visibility.updateInterval = Duration.zero;
+    addTearDown(() => visibility.updateInterval = interval);
+    final ratios = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_admob_native_ads'),
+      (call) async {
+        if (call.method == 'loadAd' || call.method == 'reloadAd') {
+          ratios.add(call.arguments['mediaAspectRatio'] as String);
+        }
+        return null;
+      },
+    );
+    for (final ratio in [
+      NativeMediaAspectRatio.landscape,
+      NativeMediaAspectRatio.any,
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NativeAdWidget(
+            options: NativeAdOptions(adUnitId: 'test', mediaAspectRatio: ratio),
+            loadingWidget: const SizedBox.shrink(),
+          ),
+        ),
+      );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(ratios, ['landscape', 'any']);
+  });
+
   test('default style follows brightness through copyWith', () {
     final options = NativeAdOptions(adUnitId: 'test-ad-unit');
     final copied = options.copyWith(enableDebugLogs: true);
