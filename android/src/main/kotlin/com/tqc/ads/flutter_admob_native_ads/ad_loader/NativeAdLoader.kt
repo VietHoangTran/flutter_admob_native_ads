@@ -31,7 +31,8 @@ class NativeAdLoader internal constructor(
     private val testDeviceIds: List<String>? = null,
     private val paidEpoch: () -> String? = { null },
     private val diagnosticPlacement: String? = null,
-    private val diagnosticRequestId: String? = null
+    private val diagnosticRequestId: String? = null,
+    mediaAspectRatio: String? = null
 ) {
     constructor(
         context: Context,
@@ -42,10 +43,13 @@ class NativeAdLoader internal constructor(
         testDeviceIds: List<String>? = null,
         paidEpoch: () -> String? = { null },
         diagnosticPlacement: String? = null,
-        diagnosticRequestId: String? = null
+        diagnosticRequestId: String? = null,
+        mediaAspectRatio: String? = null
     ) : this(backgroundRequests, context, adUnitId, controllerId, messenger,
         enableDebugLogs, testDeviceIds, paidEpoch, diagnosticPlacement,
-        diagnosticRequestId)
+        diagnosticRequestId, mediaAspectRatio)
+
+    private val requestedRatio = nativeMediaRatio(mediaAspectRatio)
 
     companion object {
         private val backgroundRequests = Executors.newSingleThreadExecutor()
@@ -193,7 +197,7 @@ class NativeAdLoader internal constructor(
             })
             .withNativeAdOptions(
                 NativeAdOptions.Builder()
-                    .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE)
+                    .setMediaAspectRatio(requestedRatio)
                     .setRequestMultipleImages(false)
                     .build()
             )
@@ -207,6 +211,9 @@ class NativeAdLoader internal constructor(
             adRequestBuilder.addTestDevice(deviceId)
         }
 
+        if (requestId != null && context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d("AdMediation", "event=native_options request_id=${nativeLogValue(requestId)} media_aspect_ratio=$requestedRatio")
+        }
         adLoader.loadAd(adRequestBuilder.build())
     }
 
@@ -413,9 +420,13 @@ class NativeAdLoader internal constructor(
     }
 }
 
-/**
- * Helper method to add test device - handles deprecation.
- */
+internal fun nativeMediaRatio(value: String?): Int = when (value) {
+    "any" -> NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_ANY
+    "portrait" -> NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_PORTRAIT
+    "square" -> NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_SQUARE
+    else -> NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE
+}
+
 private val unsafeNativeLogChars = Regex("[^A-Za-z0-9_.-]")
 
 private fun nativeLogValue(value: String?): String =

@@ -2,7 +2,7 @@ PODS:
   - connectivity_plus (0.0.1):
     - Flutter
   - Flutter (1.0.0)
-  - flutter_admob_native_ads (1.2.2):
+  - flutter_admob_native_ads (1.3.0):
     - Flutter
     - Google-Mobile-Ads-SDK (~> 13.4.0)
   - Google-Mobile-Ads-SDK (13.4.0):
@@ -37,7 +37,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   connectivity_plus: cb623214f4e1f6ef8fe7403d580fdad517d2f7dd
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  flutter_admob_native_ads: 2940bf14fde9aecd4e6094911f93e8f1eec2ca01
+  flutter_admob_native_ads: 14b4def53570511de1cf466348b45e6e65079055
   Google-Mobile-Ads-SDK: 5aa7af5189af2c75d1c32868062cf3692f1376f9
   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
   integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e

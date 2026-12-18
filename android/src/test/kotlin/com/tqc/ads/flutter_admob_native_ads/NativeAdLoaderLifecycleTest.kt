@@ -1,5 +1,8 @@
 package com.tqc.ads.flutter_admob_native_ads
 
+import com.google.android.gms.ads.nativead.NativeAdOptions
+import com.tqc.ads.flutter_admob_native_ads.ad_loader.nativeMediaRatio
+import kotlin.test.assertEquals
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +18,16 @@ import kotlin.test.assertNull
 import org.mockito.Mockito
 
 internal class NativeAdLoaderLifecycleTest {
+    @Test
+    fun mediaRatioMapsWireNamesAndFallsBackForOlderClients() {
+        assertEquals(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_ANY, nativeMediaRatio("any"))
+        assertEquals(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_PORTRAIT, nativeMediaRatio("portrait"))
+        assertEquals(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_SQUARE, nativeMediaRatio("square"))
+        for (name in listOf(null, "landscape", "invalid")) {
+            assertEquals(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE, nativeMediaRatio(name))
+        }
+    }
+
     @Test
     fun lateSuccessAfterDestroyDestroysReturnedAdOnMain() {
         Mockito.mockStatic(Looper::class.java).use { loopers ->
@@ -41,7 +54,9 @@ internal class NativeAdLoaderLifecycleTest {
                         { requests.add(it) }, Mockito.mock(Context::class.java), "test", "controller",
                         Mockito.mock(BinaryMessenger::class.java)
                     )
-                    loader.loadAd()
+                    Mockito.mockStatic(android.os.SystemClock::class.java).use { _ ->
+                        loader.loadAd()
+                    }
                     assertNull(callback)
                     requests.single().run()
                     kotlin.test.assertEquals(1, builders.constructed().size)

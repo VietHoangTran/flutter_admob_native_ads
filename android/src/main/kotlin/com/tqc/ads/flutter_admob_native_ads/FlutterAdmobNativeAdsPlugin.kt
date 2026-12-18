@@ -362,6 +362,7 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             enableDebugLogs = enableDebugLogs,
             testDeviceIds = testDeviceIds,
             paidEpoch = { nativePaidEpoch },
+            mediaAspectRatio = call.argument<Any>("mediaAspectRatio") as? String,
             diagnosticPlacement = diagnosticPlacement,
             diagnosticRequestId = diagnosticRequestId
         )
@@ -407,6 +408,7 @@ class FlutterAdmobNativeAdsPlugin : FlutterPlugin, MethodCallHandler {
             enableDebugLogs = enableDebugLogs,
             testDeviceIds = testDeviceIds,
             paidEpoch = { nativePaidEpoch },
+            mediaAspectRatio = call.argument<Any>("mediaAspectRatio") as? String,
             diagnosticPlacement = diagnosticPlacement,
             diagnosticRequestId = diagnosticRequestId
         )
